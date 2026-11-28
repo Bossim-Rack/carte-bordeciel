@@ -190,7 +190,25 @@
 
   /* ----- Mise en page compacte et homogène (colonne de gauche) ----- */
   html, body { font-size: 14px; }
-  .appli { grid-template-columns: 250px 1fr 260px; }
+  .appli { grid-template-columns: var(--lg, 250px) 1fr var(--ld, 260px); }
+  .appli.sans-g { grid-template-columns: 0 1fr var(--ld, 260px); }
+  .appli.sans-d { grid-template-columns: var(--lg, 250px) 1fr 0; }
+  .appli.sans-g.sans-d { grid-template-columns: 0 1fr 0; }
+  .appli.sans-g .cote.gauche, .appli.sans-d .cote.droite { display: none; }
+  .appli > .cote.gauche { grid-column: 1; } .appli > .vue { grid-column: 2; } .appli > .cote.droite { grid-column: 3; }
+  @media (max-width: 760px) { .appli > .cote.gauche, .appli > .vue, .appli > .cote.droite { grid-column: auto; } }
+  .cote { position: relative; min-width: 0; }
+  /* poignées pour régler la largeur des colonnes */
+  .poignee { position: absolute; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 8; }
+  .cote.gauche .poignee { right: -4px; }
+  .cote.droite .poignee { left: -4px; }
+  .poignee:hover, .poignee.active { background: linear-gradient(90deg, transparent 2px, var(--or-sombre) 2px, var(--or-sombre) 5px, transparent 5px); }
+  body.redim, body.redim * { cursor: col-resize !important; user-select: none !important; }
+  /* boutons pour masquer / afficher les colonnes (en haut à gauche de la carte) */
+  .volets { position: absolute; left: 12px; top: 12px; z-index: 6; display: flex; gap: 4px; }
+  .volets .btn { padding: 4px 9px; font-size: .82rem; background: rgba(34,27,19,.92); }
+  .volets .btn.actif { background: var(--or); color: #1b140a; }
+  @media (max-width: 760px) { .poignee { display: none; } }
   .cote.droite { border-right: 0; border-left: 1px solid var(--trait); }
   .cote.droite .entete { padding: 10px 12px 8px; border-bottom: 1px solid var(--trait); }
   .cote.droite .entete h2 { margin: 0 0 6px; font-size: .7rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--doux); font-weight: normal; display: flex; gap: 6px; align-items: baseline; }
@@ -243,8 +261,9 @@
 </style>
 </head>
 <body class="deconnecte">
-<div class="appli">
-  <aside class="cote">
+<div class="appli" id="appli">
+  <aside class="cote gauche" id="cote-g">
+    <div class="poignee" id="poignee-g" title="Glisser pour élargir ou rétrécir (double-clic : largeur d'origine)" aria-hidden="true"></div>
     <div class="titre">
       <h1>Carte de Bordeciel</h1>
       <p>Carte interactive de la province</p>
@@ -269,6 +288,11 @@
       <div id="tuiles" aria-hidden="true"><div id="tuiles-bord"></div></div>
       <svg id="traces" aria-hidden="true"></svg>
       <div id="epingles"></div>
+    </div>
+    <div class="volets" role="group" aria-label="Colonnes">
+      <button class="btn" id="v-gauche" title="Masquer les groupes"></button>
+      <button class="btn" id="v-seule" title="Carte seule"></button>
+      <button class="btn" id="v-droite" title="Masquer la liste des lieux"></button>
     </div>
     <div class="outils">
       <button class="btn" id="zoom-plus" title="Zoomer">+</button>
@@ -303,7 +327,8 @@
     </div>
   </main>
 
-  <aside class="cote droite" aria-label="Liste des lieux">
+  <aside class="cote droite" id="cote-d" aria-label="Liste des lieux">
+    <div class="poignee" id="poignee-d" title="Glisser pour élargir ou rétrécir (double-clic : largeur d'origine)" aria-hidden="true"></div>
     <div class="entete">
       <h2>Lieux <span class="chemin" id="lieux-titre">Tous</span><span class="nb" id="lieux-nb"></span></h2>
       <input class="recherche" id="recherche" placeholder="Chercher un lieu…" aria-label="Chercher un lieu">
@@ -521,7 +546,7 @@
   const ptrs = new Map(); let depart = null, pince = null, bouge = false;
   let trait = null;
   vue.addEventListener('pointerdown', ev => {
-    if (ev.target.closest('.outils, .fiche, .bandeau, .barre-stylo, .comptes')) return;
+    if (ev.target.closest('.outils, .volets, .fiche, .bandeau, .barre-stylo, .comptes')) return;
     if (S.outil === 'stylo' && ptrs.size === 0 && ev.button === 0) {
       vue.setPointerCapture(ev.pointerId);
       trait = { id: ev.pointerId, pts: [positionImage(ev)] };
@@ -574,6 +599,49 @@
   $('zoom-moins').onclick = () => zoomer(1 / 1.4);
   $('zoom-tout').onclick = toutVoir;
   window.addEventListener('resize', () => { if (S.vue.s < echelleMin()) S.vue.s = echelleMin(); borner(); appliquer(); });
+
+  // ---------- Colonnes : largeur réglable, masquables (carte seule) ----------
+  const LARG = { g: { def: 250, min: 180, max: 480, cle: 'carte-larg-g', vari: '--lg' }, d: { def: 260, min: 180, max: 520, cle: 'carte-larg-d', vari: '--ld' } };
+  const masques = { g: lireLocal('carte-masque-g') === '1', d: lireLocal('carte-masque-d') === '1' };
+  function largeur(c, px) {
+    const L = LARG[c], v = Math.round(Math.max(L.min, Math.min(L.max, Number(px) || L.def)));
+    $('appli').style.setProperty(L.vari, v + 'px'); return v;
+  }
+  /** La carte change de taille : on garde le même centre et on recalcule l'affichage. */
+  function carteRetaillee(avant) {
+    const r = $('vue').getBoundingClientRect(), v = S.vue;
+    if (avant && avant.width) { v.tx += (r.width - avant.width) / 2; v.ty += (r.height - avant.height) / 2; }
+    if (v.s < echelleMin()) v.s = echelleMin();
+    borner(); appliquer();
+  }
+  function majVolets(auDemarrage) {
+    const a = $('appli'), avant = $('vue').getBoundingClientRect();
+    a.classList.toggle('sans-g', masques.g); a.classList.toggle('sans-d', masques.d);
+    $('v-gauche').textContent = masques.g ? '☰ Groupes' : '⟨'; $('v-gauche').title = masques.g ? 'Afficher les groupes' : 'Masquer les groupes';
+    $('v-droite').textContent = masques.d ? 'Lieux ☰' : '⟩'; $('v-droite').title = masques.d ? 'Afficher la liste des lieux' : 'Masquer la liste des lieux';
+    const seule = masques.g && masques.d;
+    $('v-seule').textContent = '⛶'; $('v-seule').title = seule ? 'Réafficher les colonnes' : 'Carte seule'; $('v-seule').classList.toggle('actif', seule);
+    ecrireLocal('carte-masque-g', masques.g ? '1' : null); ecrireLocal('carte-masque-d', masques.d ? '1' : null);
+    if (!auDemarrage) carteRetaillee(avant);   // au démarrage, la carte n'est pas encore prête : elle se cale toute seule
+  }
+  $('v-gauche').onclick = () => { masques.g = !masques.g; majVolets(); };
+  $('v-droite').onclick = () => { masques.d = !masques.d; majVolets(); };
+  $('v-seule').onclick = () => { const seule = masques.g && masques.d; masques.g = masques.d = !seule; majVolets(); };
+  ['g', 'd'].forEach(c => {
+    largeur(c, lireLocal(LARG[c].cle));
+    const p = $(c === 'g' ? 'poignee-g' : 'poignee-d');
+    p.addEventListener('pointerdown', ev => {
+      ev.preventDefault(); p.setPointerCapture(ev.pointerId); p.classList.add('active'); document.body.classList.add('redim');
+      const x0 = ev.clientX, w0 = $(c === 'g' ? 'cote-g' : 'cote-d').getBoundingClientRect().width;
+      let avant = $('vue').getBoundingClientRect();
+      const bouge = e => { largeur(c, c === 'g' ? w0 + (e.clientX - x0) : w0 - (e.clientX - x0)); carteRetaillee(avant); avant = $('vue').getBoundingClientRect(); };
+      const fin = () => { p.removeEventListener('pointermove', bouge); p.classList.remove('active'); document.body.classList.remove('redim');
+        ecrireLocal(LARG[c].cle, String(Math.round($(c === 'g' ? 'cote-g' : 'cote-d').getBoundingClientRect().width))); };
+      p.addEventListener('pointermove', bouge); p.addEventListener('pointerup', fin, { once: true }); p.addEventListener('pointercancel', fin, { once: true });
+    });
+    p.addEventListener('dblclick', () => { const avant = $('vue').getBoundingClientRect(); largeur(c, LARG[c].def); ecrireLocal(LARG[c].cle, null); carteRetaillee(avant); });
+  });
+  majVolets(true);
 
   // ---------- Fond de carte détaillé : tuiles de la carte UESP chargées à la demande ----------
   // Les éléments restent en % de la carte illustrée ; un calage (repères : lacs Ilinalta, Honrich, Geir,
