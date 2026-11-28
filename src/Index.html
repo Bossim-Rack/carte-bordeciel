@@ -187,6 +187,47 @@
   .erreur { color: #ff9b8f; font-size: .85rem; min-height: 1.2em; }
   .toast { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); background: var(--panneau2); border: 1px solid var(--or-sombre); padding: 9px 16px; border-radius: 8px; z-index: 30; }
   .toast.err { border-color: var(--danger); color: #ffb3a9; }
+
+  /* ----- Mise en page compacte et homogène (colonne de gauche) ----- */
+  html, body { font-size: 14px; }
+  .appli { grid-template-columns: 272px 1fr; }
+  .titre { padding: 10px 14px 8px; }
+  .titre h1 { font-size: 1.12rem; }
+  .titre p { font-size: .76rem; }
+  .onglets { padding: 6px 12px 0; }
+  .onglets button { padding: 4px 10px; font-size: .85rem; }
+  .bloc { padding: 8px 12px; }
+  .bloc h2 { margin-bottom: 6px; font-size: .7rem; }
+  .bloc h2 button { font-size: .74rem; }
+  .filtres { gap: 3px; max-height: 26vh; }
+  .filtre { gap: 8px; padding: 3px 8px; border-radius: 7px; font-size: .86rem; }
+  .filtre .pastille { width: 22px; height: 22px; border-radius: 5px; }
+  .filtre .nb { font-size: .76rem; }
+  .recherche { padding: 6px 9px; font-size: .88rem; border-radius: 7px; }
+  .liste { padding: 2px 6px 10px; }
+  .ligne { gap: 8px; padding: 4px 8px; border-radius: 7px; font-size: .9rem; line-height: 1.25; }
+  .ligne .pastille { width: 22px; height: 22px; border-radius: 5px; }
+  .ligne small { font-size: .72rem; }
+  .groupe { margin: 2px 0 3px; }
+  .gr-tete { gap: 4px; padding: 4px 4px 4px 2px; font-size: .86rem; }
+  .gr-tete .chev { width: 14px; }
+  .gr-tete button { padding: 1px 3px; font-size: .8rem; }
+  .gr-corps { padding-left: 10px; margin-left: 8px; }
+  @media (hover: hover) {   /* outils d'un groupe visibles au survol seulement */
+    .gr-tete [data-sous-gr], .gr-tete [data-renommer-gr], .gr-tete [data-suppr-gr] { opacity: 0; transition: opacity .12s; }
+    .gr-tete:hover [data-sous-gr], .gr-tete:hover [data-renommer-gr], .gr-tete:hover [data-suppr-gr],
+    .gr-tete button:focus-visible { opacity: 1; }
+  }
+  .vide { padding: 8px 8px; font-size: .86rem; }
+  .edition { padding: 8px 12px 10px; gap: 6px; display: block; }
+  .edition .qui { display: flex; align-items: center; gap: 4px; font-size: .8rem; margin-bottom: 6px; }
+  .edition .qui span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .edition .qui b { color: var(--texte); font-weight: normal; }
+  .btn-ic { background: none; border: 1px solid transparent; color: var(--doux); border-radius: 6px; padding: 2px 6px; cursor: pointer; font-size: .9rem; line-height: 1.2; }
+  .btn-ic:hover { color: var(--texte); border-color: var(--trait); background: var(--panneau2); }
+  .outils-ed { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .btn { padding: 5px 10px; border-radius: 7px; font-size: .88rem; }
+  .outils-ed .btn { padding: 5px 6px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 </head>
 <body class="deconnecte">
@@ -794,10 +835,14 @@
       S.mode === 'deplacer' ? '📍 Clique sur la nouvelle position (Échap pour annuler)' : '';
     vue.classList.toggle('placement', !!S.mode);
     // édition
-    const tete = S.moi ? '<span class="qui">' + esc(ROLES_NOMS[S.moi.role] || '') + ' — ' + esc(S.moi.nom) + '</span>' : '';
+    // Bas de la colonne : qui est connecté (+ mot de passe, déconnexion), puis les outils d'édition
+    const tete = S.moi ? '<div class="qui"><span>' + esc(ROLES_NOMS[S.moi.role] || '') + ' — <b>' + esc(S.moi.nom) + '</b></span>' +
+      '<button class="btn-ic" id="e-mdp" title="Mon mot de passe" aria-label="Mon mot de passe">🔑</button><button class="btn-ic" id="e-quitter" title="Se déconnecter" aria-label="Se déconnecter">⏻</button></div>' : '';
     $('edition').innerHTML = ED()
-      ? tete + '<button class="btn' + (S.mode === 'ajout' ? ' actif' : ' or') + '" id="e-ajouter">' + (S.mode === 'ajout' ? 'Annuler' : '+ Ajouter') + '</button><button class="btn' + (S.outil ? ' actif' : '') + '" id="e-stylo">✏️ Dessiner les routes</button><button class="btn" id="e-groupe">+ Groupe</button><button class="btn" id="e-icones">🖼 Icônes</button><button class="btn" id="e-mdp">Mon mot de passe</button><button class="btn" id="e-quitter">Se déconnecter</button>'
-      : tete + '<button class="btn" id="e-mdp">Mon mot de passe</button><button class="btn" id="e-quitter">Se déconnecter</button>';
+      ? tete + '<div class="outils-ed"><button class="btn' + (S.mode === 'ajout' ? ' actif' : ' or') + '" id="e-ajouter" title="Poser un nouveau lieu sur la carte">' + (S.mode === 'ajout' ? 'Annuler' : '＋ Lieu') + '</button>' +
+        '<button class="btn' + (S.outil ? ' actif' : '') + '" id="e-stylo" title="Dessiner les routes">✏️ Routes</button>' +
+        '<button class="btn" id="e-groupe" title="Créer un groupe">📁 Groupe</button><button class="btn" id="e-icones" title="Bibliothèque des icônes">🖼 Icônes</button></div>'
+      : tete;
     if (ED()) {
       $('e-ajouter').onclick = () => { S.outil = null; S.mode = S.mode === 'ajout' ? null : 'ajout'; S.choisi = null; dessiner(); };
       $('e-icones').onclick = ouvrirIcones;
