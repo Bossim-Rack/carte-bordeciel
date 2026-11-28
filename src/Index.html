@@ -15,7 +15,7 @@
   html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); font: 15px/1.45 Georgia, 'Times New Roman', serif; }
   button, input, select, textarea { font: inherit; color: inherit; }
   .appli { display: grid; grid-template-columns: 320px 1fr; height: 100vh; }
-  @media (max-width: 760px) { .appli { grid-template-columns: 1fr; grid-template-rows: 62vh auto; height: auto; } .cote { order: 2; } }
+  @media (max-width: 760px) { .appli { grid-template-columns: 1fr !important; grid-template-rows: 62vh auto auto; height: auto; } .cote { order: 2; } .cote.droite { order: 3; border-left: 0; } }
 
   /* ----- Colonne de gauche ----- */
   .cote { background: var(--panneau); border-right: 1px solid var(--trait); display: flex; flex-direction: column; min-height: 0; }
@@ -190,7 +190,19 @@
 
   /* ----- Mise en page compacte et homogène (colonne de gauche) ----- */
   html, body { font-size: 14px; }
-  .appli { grid-template-columns: 272px 1fr; }
+  .appli { grid-template-columns: 250px 1fr 260px; }
+  .cote.droite { border-right: 0; border-left: 1px solid var(--trait); }
+  .cote.droite .entete { padding: 10px 12px 8px; border-bottom: 1px solid var(--trait); }
+  .cote.droite .entete h2 { margin: 0 0 6px; font-size: .7rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--doux); font-weight: normal; display: flex; gap: 6px; align-items: baseline; }
+  .cote.droite .entete h2 .chemin { text-transform: none; letter-spacing: 0; color: var(--or); font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .cote.droite .entete h2 .nb { color: var(--doux); letter-spacing: 0; }
+  .lieux { flex: 1; overflow: auto; padding: 4px 6px 10px; min-height: 120px; }
+  .ligne .ou { display: block; color: var(--or-sombre); font-size: .68rem; }
+  /* Arbre des groupes (colonne de gauche) */
+  .titre-groupes { padding: 8px 12px 2px; margin: 0; font-size: .7rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--doux); font-weight: normal; }
+  .gr-tete.choisi { background: rgba(212,167,58,.14); }
+  .gr-tete.choisi .gr-nom { color: var(--or-pale, #e6cc84); font-weight: bold; }
+  .gr-tete.tous { color: var(--texte); }
   .titre { padding: 10px 14px 8px; }
   .titre h1 { font-size: 1.12rem; }
   .titre p { font-size: .76rem; }
@@ -245,9 +257,7 @@
       <h2>Afficher <span><button id="tout">Tout</button><button id="rien">Rien</button></span></h2>
       <div class="filtres" id="filtres"></div>
     </div>
-    <div class="bloc">
-      <input class="recherche" id="recherche" placeholder="Chercher un lieu…" aria-label="Chercher un lieu">
-    </div>
+    <h2 class="titre-groupes">Groupes</h2>
     <div class="liste" id="liste"><div class="vide">Chargement…</div></div>
     <div class="edition" id="edition"></div>
   </aside>
@@ -292,6 +302,14 @@
       <button class="btn or" id="o-fermer">Terminé</button>
     </div>
   </main>
+
+  <aside class="cote droite" aria-label="Liste des lieux">
+    <div class="entete">
+      <h2>Lieux <span class="chemin" id="lieux-titre">Tous</span><span class="nb" id="lieux-nb"></span></h2>
+      <input class="recherche" id="recherche" placeholder="Chercher un lieu…" aria-label="Chercher un lieu">
+    </div>
+    <div class="lieux" id="lieux"><div class="vide">Chargement…</div></div>
+  </aside>
 </div>
 
 <!-- Connexion à l'édition -->
@@ -405,6 +423,7 @@
   try { const f = JSON.parse(lireLocal('carte-caches') || 'null'); if (f) S.caches = f; } catch (e) {}
   const memoFiltres = () => ecrireLocal('carte-caches', JSON.stringify(S.caches));
   try { S.grFermes = JSON.parse(lireLocal('carte-gr-fermes') || '{}') || {}; S.grCaches = JSON.parse(lireLocal('carte-gr-caches') || '{}') || {}; } catch (e) {}
+  S.grChoisi = lireLocal('carte-gr-choisi') || '';   // '' = tous les lieux, '_sans' = sans groupe, sinon id du groupe
   const memoGroupes = () => { ecrireLocal('carte-gr-fermes', JSON.stringify(S.grFermes)); ecrireLocal('carte-gr-caches', JSON.stringify(S.grCaches)); };
   // ---------- Arborescence des groupes (3 niveaux) ----------
   const NIVEAUX_GROUPES = 3;
@@ -757,37 +776,42 @@
     return '<div class="ligne' + (S.choisi === l.id ? ' actif' : '') + '" data-ligne="' + esc(l.id) + '"' + (ED() ? ' draggable="true"' : '') + '>' + pastille(l.type, 22) +
       '<div>' + esc(l.nom) + '<small>' + esc(nomIcone(l.type)) + '</small></div></div>';
   }
+  /** Colonne de gauche : l'arbre des groupes ; colonne de droite : les lieux du groupe choisi. */
   function dessinerListe() {
     const q = $('recherche').value.trim().toLowerCase();
-    const corresp = S.lieux.filter(l => !S.caches[num(l.type)] && (!q || (l.nom + ' ' + l.description + ' ' + nomIcone(l.type)).toLowerCase().indexOf(q) >= 0))
-      .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-    if (!S.lieux.length && !S.groupes.length) {
-      $('liste').innerHTML = '<div class="vide">Aucun lieu pour l\'instant.' + (ED() ? ' Clique sur « + Ajouter » puis sur la carte.' : '') + '</div>';
-      return;
-    }
-    if (!S.groupes.length) {
-      $('liste').innerHTML = corresp.length ? corresp.map(ligneLieu).join('') : '<div class="vide">Aucun lieu ne correspond aux filtres.</div>';
-      return;
-    }
+    if (S.grChoisi && S.grChoisi !== '_sans' && !grPar(S.grChoisi)) S.grChoisi = '';
     const dansArbre = (l, id) => grsDe(l).some(g => descendantsGr(id).indexOf(g) >= 0);
+    // --- gauche : arbre des groupes
     const bloc = (g, niveau) => {
       const cle = g.id || '_sans';
-      const items = corresp.filter(l => dansGroupe(l, g.id));
       const enfants = g.id ? sousGroupes(g.id) : [];
       const total = g.id ? S.lieux.filter(l => dansArbre(l, g.id)).length : S.lieux.filter(l => dansGroupe(l, '')).length;
-      const html = enfants.map(e => bloc(e, niveau + 1)).join('');
       if (!g.id && !total) return '';
-      if (q && !items.length && !html) return '';
-      const ferme = S.grFermes[cle] && !q, cache = !!S.grCaches[cle];
+      const ferme = !!S.grFermes[cle], cache = !!S.grCaches[cle], choisi = S.grChoisi === cle;
       return '<div class="groupe' + (ferme ? ' ferme' : '') + (cache ? ' cache' : '') + '" data-groupe="' + esc(g.id) + '">' +
-        '<div class="gr-tete" data-replier="' + esc(cle) + '"><span class="chev">▾</span>' +
+        '<div class="gr-tete' + (choisi ? ' choisi' : '') + '" data-choisir-gr="' + esc(cle) + '" title="Voir les lieux de « ' + esc(g.id ? cheminGr(g.id) : g.nom) + ' »">' +
+        '<span class="chev" data-replier="' + esc(cle) + '" title="Replier / déplier"' + (enfants.length ? '' : ' style="visibility:hidden"') + '>▾</span>' +
         '<button class="oeil' + (cache ? ' off' : '') + '" data-oeil="' + esc(cle) + '" title="' + (cache ? 'Afficher ce groupe sur la carte' : 'Masquer ce groupe' + (enfants.length ? ' et ses sous-groupes' : '') + ' sur la carte') + '">👁</button>' +
-        '<span class="gr-nom" title="' + esc(g.id ? cheminGr(g.id) : g.nom) + '">' + esc(g.nom) + '</span><span class="nb" title="Lieux de ce groupe et de ses sous-groupes">' + total + '</span>' +
+        '<span class="gr-nom">' + esc(g.nom) + '</span><span class="nb" title="Lieux de ce groupe et de ses sous-groupes">' + total + '</span>' +
         (ED() && g.id ? (niveau < NIVEAUX_GROUPES ? '<button class="sous" data-sous-gr="' + esc(g.id) + '" title="Ajouter un sous-groupe">＋</button>' : '') +
           '<button data-renommer-gr="' + esc(g.id) + '" title="Renommer ou déplacer le groupe">✎</button><button data-suppr-gr="' + esc(g.id) + '" title="Supprimer le groupe">🗑</button>' : '') +
-        '</div><div class="gr-corps">' + html + (items.length ? items.map(ligneLieu).join('') : (html ? '' : '<div class="vide">' + (ED() ? 'Glisse des lieux ici.' : 'Vide.') + '</div>')) + '</div></div>';
+        '</div>' + (enfants.length ? '<div class="gr-corps">' + enfants.map(e => bloc(e, niveau + 1)).join('') + '</div>' : '') + '</div>';
     };
-    $('liste').innerHTML = arbreGroupes().filter(x => x.niveau === 1).map(x => bloc(x.g, 1)).join('') + bloc({ id: '', nom: 'Sans groupe' }, 1);
+    $('liste').innerHTML = '<div class="groupe" data-groupe=""><div class="gr-tete tous' + (S.grChoisi === '' ? ' choisi' : '') + '" data-choisir-gr="" title="Voir tous les lieux">' +
+        '<span class="chev" style="visibility:hidden">▾</span><span style="width:22px;text-align:center">🗺</span><span class="gr-nom">Tous les lieux</span><span class="nb">' + S.lieux.length + '</span></div></div>' +
+      arbreGroupes().filter(x => x.niveau === 1).map(x => bloc(x.g, 1)).join('') + bloc({ id: '', nom: 'Sans groupe' }, 1) +
+      (!S.groupes.length ? '<div class="vide">' + (ED() ? 'Crée des groupes avec « 📁 Groupe » pour ranger tes lieux.' : 'Aucun groupe.') + '</div>' : '');
+    // --- droite : lieux du groupe choisi (une recherche porte sur tous les lieux)
+    const g = S.grChoisi;
+    const dansChoix = l => q || !g ? true : g === '_sans' ? !grsDe(l).length : dansArbre(l, g);
+    const corresp = S.lieux.filter(l => !S.caches[num(l.type)] && dansChoix(l) && (!q || (l.nom + ' ' + l.description + ' ' + nomIcone(l.type)).toLowerCase().indexOf(q) >= 0))
+      .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    $('lieux-titre').textContent = q ? 'Recherche' : !g ? 'Tous' : g === '_sans' ? 'Sans groupe' : cheminGr(g);
+    $('lieux-titre').title = $('lieux-titre').textContent;
+    $('lieux-nb').textContent = corresp.length;
+    const ou = l => { const gs = grsDe(l); return (g && g !== '_sans' && !q) ? gs.filter(x => x !== g && descendantsGr(g).indexOf(x) >= 0).map(x => (grPar(x) || {}).nom).join(' · ') : gs.map(x => (grPar(x) || {}).nom).join(' · '); };
+    $('lieux').innerHTML = corresp.length ? corresp.map(l => { const o = ou(l); return ligneLieu(l).replace('</small></div></div>', '</small>' + (o ? '<span class="ou">📁 ' + esc(o) + '</span>' : '') + '</div></div>'); }).join('')
+      : '<div class="vide">' + (!S.lieux.length ? 'Aucun lieu pour l\'instant.' + (ED() ? ' Clique sur « ＋ Lieu » puis sur la carte.' : '') : q ? 'Aucun lieu ne correspond.' : 'Aucun lieu dans ce groupe' + (ED() ? ' : glisse des lieux d\'ici vers un groupe à gauche.' : '.')) + '</div>';
   }
   function dessiner() {
     // filtres
@@ -870,6 +894,10 @@
     const sup = ev.target.closest('[data-suppr-gr]'); if (sup) { supprimerGroupe(sup.dataset.supprGr); return; }
     const tete = ev.target.closest('[data-replier]');
     if (tete) { const k = tete.dataset.replier; if (S.grFermes[k]) delete S.grFermes[k]; else S.grFermes[k] = true; memoGroupes(); dessinerListe(); return; }
+    const ch = ev.target.closest('[data-choisir-gr]');
+    if (ch) { S.grChoisi = ch.dataset.choisirGr; ecrireLocal('carte-gr-choisi', S.grChoisi); $('recherche').value = ''; dessiner(); }
+  };
+  $('lieux').onclick = ev => {
     const li = ev.target.closest('[data-ligne]'); if (!li) return; const l = S.lieux.find(x => x.id === li.dataset.ligne); if (l) { S.choisi = l.id; centrerSur(l); dessiner(); }
   };
   // ---------- Groupes ----------
@@ -917,20 +945,22 @@
     catch (e) { l.groupes = avant; dessiner(); gererErreur(e); }
   }
   let glisse = null, glisseDepuis = '';
-  $('liste').addEventListener('dragstart', ev => {
+  $('lieux').addEventListener('dragstart', ev => {
     const li = ev.target.closest('[data-ligne]'); if (!li || !ED()) return;
     glisse = li.dataset.ligne; li.classList.add('glisse');
-    const gr = li.closest('.groupe'); glisseDepuis = gr ? (gr.dataset.groupe || '') : '';
+    // depuis : le groupe affiché (ou celui de ses sous-groupes qui contient le lieu) ; « Tous les lieux » = on ajoute sans retirer
+    const l = S.lieux.find(x => x.id === glisse), g = S.grChoisi;
+    glisseDepuis = !l || !g || g === '_sans' ? '' : (grsDe(l).indexOf(g) >= 0 ? g : (grsDe(l).find(x => descendantsGr(g).indexOf(x) >= 0) || ''));
     ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setData('text/plain', glisse); } catch (e) {}
   });
-  $('liste').addEventListener('dragend', () => { glisse = null; document.querySelectorAll('.ligne.glisse, .groupe.cible').forEach(e => e.classList.remove('glisse', 'cible')); });
+  document.addEventListener('dragend', () => { glisse = null; document.querySelectorAll('.ligne.glisse, .groupe.cible').forEach(e => e.classList.remove('glisse', 'cible')); });
   $('liste').addEventListener('dragover', ev => {
-    const g = glisse && ev.target.closest('.groupe'); if (!g) return;
+    const g = glisse && ev.target.closest('.groupe'); if (!g || g.querySelector('.tous')) return;   // pas sur « Tous les lieux »
     ev.preventDefault(); ev.dataTransfer.dropEffect = 'move';
     document.querySelectorAll('.groupe.cible').forEach(e => { if (e !== g) e.classList.remove('cible'); }); g.classList.add('cible');
   });
   $('liste').addEventListener('drop', ev => {
-    const g = glisse && ev.target.closest('.groupe'); if (!g) return;
+    const g = glisse && ev.target.closest('.groupe'); if (!g || g.querySelector('.tous')) return;
     ev.preventDefault(); const id = glisse; glisse = null; ranger(id, g.dataset.groupe || '', glisseDepuis);
   });
 
