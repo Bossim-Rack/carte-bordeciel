@@ -1,0 +1,12 @@
+node_modules/
+build/
+en-ligne/
+.apercu/
+tuiles/
+.DS_Store
+
+# Archives de tuiles et fichiers de travail
+*.tgz
+
+# Identifiants clasp
+.clasprc.json

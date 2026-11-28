@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root {
+    --fond: #16120d; --panneau: #221b13; --panneau2: #2c2318; --trait: #4a3b28; --texte: #efe4cc; --doux: #b9a888;
+    --or: #d4a73a; --or-sombre: #8f6d1f; --danger: #c0392b; --parchemin: #e9d9b4;
+  }
+  /* Icônes : une planche de 12 × 9 icônes noires sur fond transparent */
+  .ico { display: inline-block; width: 24px; height: 24px; flex: 0 0 auto; background-image: url(__SPRITE__); background-size: 1200% 900%; background-repeat: no-repeat; }
+  .pastille { display: inline-grid; place-items: center; border-radius: 6px; background: var(--parchemin); flex: 0 0 auto; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); font: 15px/1.45 Georgia, 'Times New Roman', serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .appli { display: grid; grid-template-columns: 320px 1fr; height: 100vh; }
+  @media (max-width: 760px) { .appli { grid-template-columns: 1fr; grid-template-rows: 62vh auto; height: auto; } .cote { order: 2; } }
+
+  /* ----- Colonne de gauche ----- */
+  .cote { background: var(--panneau); border-right: 1px solid var(--trait); display: flex; flex-direction: column; min-height: 0; }
+  .titre { padding: 16px 18px 10px; border-bottom: 1px solid var(--trait); }
+  .titre h1 { margin: 0; font-size: 1.35rem; color: var(--or); letter-spacing: .5px; }
+  .titre p { margin: 2px 0 0; color: var(--doux); font-size: .85rem; font-style: italic; }
+  .bloc { padding: 12px 18px; border-bottom: 1px solid var(--trait); }
+  .bloc h2 { margin: 0 0 8px; font-size: .78rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--doux); font-weight: normal; display: flex; justify-content: space-between; align-items: center; }
+  .bloc h2 button { background: none; border: 0; color: var(--or); cursor: pointer; font-size: .78rem; padding: 0 0 0 8px; text-transform: none; letter-spacing: 0; }
+  .filtres { display: flex; flex-direction: column; gap: 6px; max-height: 34vh; overflow: auto; }
+  .filtre { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border: 1px solid var(--trait); border-radius: 8px; cursor: pointer; background: var(--panneau2); user-select: none; transition: opacity .15s; }
+  .filtre input { display: none; }
+  .filtre .pastille { width: 30px; height: 30px; }
+  .filtre .nb { margin-left: auto; color: var(--doux); font-size: .85rem; }
+  .filtre.off { opacity: .4; }
+  .filtres .vide { padding: 4px 2px; font-size: .85rem; }
+  .recherche { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--trait); background: #120e09; }
+  .liste { flex: 1; overflow: auto; padding: 4px 8px 12px; min-height: 120px; }
+  .ligne { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+  .ligne:hover, .ligne.actif { background: var(--panneau2); }
+  .ligne .pastille { width: 28px; height: 28px; }
+  .ligne small { display: block; color: var(--doux); font-size: .78rem; }
+  .groupe { margin: 4px 0 6px; border: 1px solid transparent; border-radius: 9px; }
+  .groupe.cible { border-color: var(--or); background: rgba(212,167,58,.08); }
+  .gr-tete { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 4px; border-radius: 8px; cursor: pointer; user-select: none; color: var(--or); font-size: .92rem; }
+  .gr-tete:hover { background: var(--panneau2); }
+  .gr-tete .chev { width: 16px; text-align: center; color: var(--doux); transition: transform .15s; flex: 0 0 auto; }
+  .groupe.ferme .chev { transform: rotate(-90deg); }
+  .gr-tete .gr-nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gr-tete .nb { color: var(--doux); font-size: .78rem; }
+  .gr-tete button { background: none; border: 0; color: var(--doux); cursor: pointer; padding: 2px 4px; font-size: .9rem; border-radius: 5px; }
+  .gr-tete button:hover { color: var(--texte); background: rgba(255,255,255,.06); }
+  .gr-tete .oeil.off { opacity: .35; }
+  .groupe.cache .gr-nom { opacity: .45; text-decoration: line-through; }
+  .gr-corps { padding-left: 14px; border-left: 1px solid var(--trait); margin-left: 11px; }
+  .groupe.ferme .gr-corps { display: none; }
+  .gr-corps .vide { padding: 4px 10px; font-size: .82rem; }
+  .gr-corps > .groupe { margin: 2px 0 4px; }
+  .gr-tete .sous { font-size: .8rem; }
+  .coches.arbre { flex-direction: column; align-items: flex-start; }
+  .coches .niv2 { margin-left: 22px; } .coches .niv3 { margin-left: 44px; }
+  .ligne[draggable="true"] { cursor: grab; }
+  .ligne.glisse { opacity: .4; }
+  .vide { color: var(--doux); font-style: italic; padding: 12px 10px; }
+  .edition { padding: 12px 18px; border-top: 1px solid var(--trait); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .edition .qui { color: var(--doux); font-size: .85rem; flex: 1 0 100%; }
+
+  .btn { border: 1px solid var(--trait); background: var(--panneau2); padding: 7px 12px; border-radius: 8px; cursor: pointer; }
+  .btn:hover { border-color: var(--or-sombre); }
+  .btn.or { background: var(--or); color: #1b140a; border-color: var(--or); font-weight: bold; }
+  .btn.danger { color: #ff9b8f; border-color: #7a2a22; }
+  .btn.actif { background: var(--or); color: #1b140a; }
+
+  /* ----- Carte ----- */
+  .vue { position: relative; overflow: hidden; background: #0d0a07; touch-action: none; cursor: grab; min-height: 300px; }
+  .vue.glisse { cursor: grabbing; }
+  .vue.placement { cursor: crosshair; }
+  .vue.stylo { cursor: crosshair; }
+  .vue.gomme { cursor: pointer; }
+  #traces { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  #traces path { fill: none; stroke: #6f5f47; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+  #traces path.encours { stroke: #8a5a1c; opacity: .75; }
+  #traces path.zone { stroke: transparent; opacity: 1; }
+  .vue.gomme #traces path.zone { pointer-events: stroke; cursor: pointer; }
+  .vue.gomme #traces g:hover path:not(.zone) { stroke: #c0392b; }
+  .barre-stylo { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center;
+    background: rgba(34,27,19,.95); border: 1px solid var(--or-sombre); border-radius: 10px; padding: 7px 10px; max-width: calc(100% - 24px); }
+  .barre-stylo[hidden] { display: none; }
+  .barre-stylo .btn { padding: 5px 10px; font-size: .88rem; }
+  .barre-stylo .sep { width: 1px; align-self: stretch; background: var(--trait); margin: 0 2px; }
+  .barre-stylo .ep { display: inline-block; width: 22px; border-radius: 4px; background: #e9d9b4; vertical-align: middle; }
+  .scene { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .scene.bouge { will-change: transform; }
+  .scene img { display: block; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+  /* Épingle : l'icône noire, centrée sur le point, avec un léger halo clair pour rester lisible sur le relief */
+  .epingle { position: absolute; width: calc(34px * var(--k, 1)); height: calc(34px * var(--k, 1)); padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 50%; }
+  .epingle .ico { width: calc(34px * var(--k, 1)); height: calc(34px * var(--k, 1)); display: block; filter: drop-shadow(0 0 1px rgba(255,248,230,.95)) drop-shadow(0 0 2px rgba(255,248,230,.8)); }
+  .epingle:hover .ico { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 4px rgba(255,248,230,1)); }
+  .epingle.choisi .ico { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px rgba(212,167,58,1)) drop-shadow(0 0 7px rgba(212,167,58,.9)); }
+  .epingle .etiq { position: absolute; left: 50%; top: calc(34px * var(--k, 1) + 4px); transform: translateX(-50%); white-space: nowrap; font-size: 12px; background: rgba(15,11,7,.82); padding: 1px 7px; border-radius: 6px; pointer-events: none; }
+  #tuiles { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+  /* bords de la carte UESP : fondu progressif vers le fond, et rien au-delà (mesures en pixels UESP niveau 11) */
+  #tuiles-bord { position: absolute; left: 0; top: 0; width: 960px; height: 752px; z-index: 5; pointer-events: none;
+    box-shadow: inset 0 0 130px 70px #0d0a07; outline: 8000px solid #0d0a07; }
+  #tuiles img { position: absolute; display: block; user-select: none; -webkit-user-drag: none; }
+  .credit-uesp { position: absolute; right: 8px; bottom: 6px; z-index: 5; font-size: 11px; color: var(--doux); background: rgba(15,11,7,.75); padding: 2px 8px; border-radius: 6px; }
+  .credit-uesp a { color: var(--or); }
+  #fond-choix { font-size: 15px; }
+  .outils { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+  .outils .btn { width: 38px; height: 38px; padding: 0; font-size: 18px; background: rgba(34,27,19,.92); }
+  .bandeau { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: rgba(34,27,19,.95); border: 1px solid var(--or); padding: 8px 14px; border-radius: 8px; z-index: 5; font-size: .9rem; }
+  .fiche { position: absolute; left: 12px; bottom: 12px; width: min(360px, calc(100% - 24px)); background: rgba(34,27,19,.97); border: 1px solid var(--trait); border-radius: 12px; padding: 14px 16px; z-index: 6; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  .fiche h3 { margin: 0 0 2px; color: var(--or); font-size: 1.15rem; padding-right: 26px; }
+  .fiche .type { color: var(--doux); font-size: .85rem; }
+  .fiche .desc { margin: 10px 0 0; white-space: pre-wrap; }
+  .fiche .meta { color: var(--doux); font-size: .78rem; margin-top: 10px; }
+  .fiche .fermer { position: absolute; right: 10px; top: 8px; background: none; border: 0; font-size: 20px; cursor: pointer; color: var(--doux); }
+  .fiche .actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+  /* ----- Connexion / onglets / comptes ----- */
+  body.deconnecte .appli { visibility: hidden; }
+  body.deconnecte { background: #0d0a07; }
+  .onglets { display: flex; gap: 4px; padding: 8px 18px 0; border-bottom: 1px solid var(--trait); }
+  .onglets[hidden] { display: none; }
+  .onglets button { background: none; border: 1px solid transparent; border-bottom: 0; color: var(--doux); padding: 6px 12px; border-radius: 8px 8px 0 0; cursor: pointer; }
+  .onglets button.actif { color: var(--or); border-color: var(--trait); background: var(--panneau2); }
+  .comptes { position: absolute; inset: 0; z-index: 8; background: var(--fond); overflow: auto; padding: 22px clamp(14px, 3vw, 36px); }
+  .comptes[hidden] { display: none; }
+  .comptes h2 { margin: 0 0 4px; color: var(--or); font-size: 1.3rem; }
+  .comptes .aide { max-width: 760px; }
+  .roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 14px 0 18px; max-width: 900px; }
+  .roles div { background: var(--panneau); border: 1px solid var(--trait); border-radius: 10px; padding: 10px 12px; font-size: .86rem; color: var(--doux); }
+  .roles b { color: var(--texte); display: block; margin-bottom: 2px; }
+  .carte-compte { background: var(--panneau); border: 1px solid var(--trait); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; max-width: 900px; }
+  .carte-compte .rangee { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .carte-compte .champ { margin: 0; }
+  .carte-compte .champ.nom { flex: 1 1 180px; }
+  .carte-compte .champ.role { flex: 0 1 170px; }
+  .carte-compte .etat { font-size: .8rem; color: var(--doux); margin-top: 8px; }
+  .carte-compte .etat .alerte { color: #e6b450; }
+  .carte-compte .acces { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--trait); }
+  .carte-compte .acces[hidden] { display: none; }
+  .carte-compte .acces p { margin: 0 0 6px; font-size: .84rem; color: var(--doux); }
+  .coches { display: flex; flex-wrap: wrap; gap: 6px; }
+  .coches label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--trait); border-radius: 8px; padding: 5px 9px; cursor: pointer; font-size: .88rem; background: var(--panneau2); }
+  .coches label.on { border-color: var(--or-sombre); color: var(--or); }
+  .coches input { margin: 0; }
+  .carte-compte .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .carte-compte.modifie { border-color: var(--or-sombre); }
+  .inactif { opacity: .6; }
+
+  /* ----- Fenêtres ----- */
+  .modale { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: grid; place-items: center; z-index: 20; padding: 16px; }
+  .modale[hidden] { display: none; }
+  .boite { background: var(--panneau); border: 1px solid var(--trait); border-radius: 12px; padding: 18px 20px; width: min(440px, 100%); }
+  .boite h3 { margin: 0 0 12px; color: var(--or); }
+  .champ { margin-bottom: 12px; }
+  .champ label { display: block; font-size: .82rem; color: var(--doux); margin-bottom: 4px; }
+  .champ input, .champ select, .champ textarea { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--trait); background: #120e09; }
+  .champ textarea { min-height: 90px; resize: vertical; }
+  .boite.large { width: min(680px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+  .boite.large .defile { overflow: auto; min-height: 0; flex: 1; }
+  .champ label .choix-nom { color: var(--or); font-style: italic; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 5px; max-height: 236px; overflow: auto; padding: 2px; margin-top: 6px; }
+  .grille button { aspect-ratio: 1; border: 2px solid transparent; border-radius: 8px; background: var(--parchemin); padding: 4px; cursor: pointer; display: grid; place-items: center; position: relative; }
+  .grille button .ico { width: 100%; height: 100%; }
+  .grille button.nomme::after { content: ''; position: absolute; right: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--or-sombre); }
+  .grille button:hover { border-color: var(--or-sombre); }
+  .grille button.choisi { border-color: var(--or); box-shadow: 0 0 0 2px var(--or); }
+  .gestion { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+  .gestion .ligne-ic { display: flex; align-items: center; gap: 8px; border: 1px solid var(--trait); border-radius: 8px; padding: 5px 7px; background: var(--panneau2); }
+  .gestion .pastille { width: 36px; height: 36px; }
+  .gestion .num { color: var(--doux); font-size: .72rem; width: 22px; text-align: right; flex: 0 0 auto; }
+  .gestion input { flex: 1; min-width: 0; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--trait); background: #120e09; font-size: .88rem; }
+  .gestion input.ok { border-color: #3f7a3a; }
+  .gestion .nb { color: var(--doux); font-size: .72rem; flex: 0 0 auto; }
+  .gestion { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .gestion select { flex: 0 0 auto; padding: 4px 3px; border-radius: 6px; border: 1px solid var(--trait); background: #120e09; font-size: .8rem; }
+  .gestion .suppr-ic { flex: 0 0 auto; background: none; border: 0; color: var(--doux); cursor: pointer; padding: 2px 4px; }
+  .gestion .suppr-ic:hover { color: #ff9b8f; }
+  .gestion .num.perso { color: var(--or); }
+  .ajout-ic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 1px dashed var(--or-sombre); border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+  .ajout-ic .pastille { width: 40px; height: 40px; }
+  .ajout-ic input[type=text] { flex: 1; min-width: 140px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--trait); background: #120e09; }
+  .ajout-ic label.fichier { cursor: pointer; }
+  .ajout-ic input[type=file] { display: none; }
+  .aide { color: var(--doux); font-size: .82rem; margin: 0 0 10px; }
+  .boutons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+  .erreur { color: #ff9b8f; font-size: .85rem; min-height: 1.2em; }
+  .toast { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); background: var(--panneau2); border: 1px solid var(--or-sombre); padding: 9px 16px; border-radius: 8px; z-index: 30; }
+  .toast.err { border-color: var(--danger); color: #ffb3a9; }
+</style>
+</head>
+<body class="deconnecte">
+<div class="appli">
+  <aside class="cote">
+    <div class="titre">
+      <h1>Carte de Bordeciel</h1>
+      <p>Carte interactive de la province</p>
+    </div>
+    <nav class="onglets" id="onglets" hidden>
+      <button id="t-carte" class="actif">🗺️ Carte</button>
+      <button id="t-comptes">👥 Comptes</button>
+    </nav>
+    <div class="bloc">
+      <h2>Afficher <span><button id="tout">Tout</button><button id="rien">Rien</button></span></h2>
+      <div class="filtres" id="filtres"></div>
+    </div>
+    <div class="bloc">
+      <input class="recherche" id="recherche" placeholder="Chercher un lieu…" aria-label="Chercher un lieu">
+    </div>
+    <div class="liste" id="liste"><div class="vide">Chargement…</div></div>
+    <div class="edition" id="edition"></div>
+  </aside>
+
+  <main class="vue" id="vue" aria-label="Carte de Bordeciel">
+    <div class="scene" id="scene">
+      <!-- Repère invisible aux dimensions de l'ancienne carte illustrée : les positions des lieux et des routes y restent calées. -->
+      <img id="fond" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2576' height='1872'/%3E" draggable="false" style="visibility:hidden">
+      <div id="tuiles" aria-hidden="true"><div id="tuiles-bord"></div></div>
+      <svg id="traces" aria-hidden="true"></svg>
+      <div id="epingles"></div>
+    </div>
+    <div class="outils">
+      <button class="btn" id="zoom-plus" title="Zoomer">+</button>
+      <button class="btn" id="zoom-moins" title="Dézoomer">−</button>
+      <button class="btn" id="zoom-tout" title="Voir toute la carte">⤢</button>
+      <button class="btn" id="fond-choix" title="Changer le fond de carte">🗺</button>
+    </div>
+    <div class="credit-uesp" id="credit-uesp" hidden>Fond de carte : <a href="https://maps.uesp.net/srmap/srmap.html" target="_blank" rel="noopener">UESP</a> · © Bethesda</div>
+    <div class="bandeau" id="bandeau" hidden></div>
+    <div class="fiche" id="fiche" hidden></div>
+    <section class="comptes" id="comptes" hidden aria-label="Gestion des comptes">
+      <h2>Gestion des comptes</h2>
+      <p class="aide">Chaque personne se connecte avec son nom et son mot de passe. Quand tu donnes un mot de passe à quelqu'un, il est provisoire : la personne choisit le sien à sa première connexion.</p>
+      <div class="roles">
+        <div><b>👑 Intendant</b>Tous les droits : modifie la carte et gère les comptes.</div>
+        <div><b>🧭 Cartographe</b>Ajoute, modifie, déplace et supprime les éléments de la carte, les groupes et les routes.</div>
+        <div><b>👁 Visiteur</b>Voit la carte, mais seulement les groupes de points de repère cochés pour lui.</div>
+      </div>
+      <button class="btn or" id="cp-nouveau" style="margin-bottom:14px">+ Nouveau compte</button>
+      <div id="cp-liste"><div class="vide">Chargement…</div></div>
+    </section>
+    <div class="barre-stylo" id="barre-stylo" hidden>
+      <button class="btn" id="o-stylo" title="Dessiner une route">✏️ Stylo</button>
+      <button class="btn" id="o-gomme" title="Cliquer sur une route pour l'effacer">🧽 Gomme</button>
+      <span class="sep"></span>
+      <button class="btn" data-ep="3" title="Chemin"><span class="ep" style="height:3px"></span></button>
+      <button class="btn" data-ep="5" title="Route"><span class="ep" style="height:5px"></span></button>
+      <button class="btn" data-ep="9" title="Grande route"><span class="ep" style="height:8px"></span></button>
+      <span class="sep"></span>
+      <button class="btn" id="o-annuler" title="Effacer le dernier trait que tu as dessiné">↶ Annuler</button>
+      <button class="btn or" id="o-fermer">Terminé</button>
+    </div>
+  </main>
+</div>
+
+<!-- Connexion à l'édition -->
+<div class="modale" id="m-connexion" hidden role="dialog" aria-modal="true">
+  <div class="boite">
+    <h3>Carte de Bordeciel — Connexion</h3>
+    <div class="champ"><label for="c-nom">Compte</label><select id="c-nom"><option value="">Chargement…</option></select></div>
+    <div class="champ"><label for="c-mdp">Mot de passe</label><input id="c-mdp" type="password" autocomplete="current-password"></div>
+    <div class="erreur" id="c-erreur"></div>
+    <div class="boutons"><button class="btn or" id="c-ok">Se connecter</button></div>
+  </div>
+</div>
+
+<!-- Changer son mot de passe -->
+<div class="modale" id="m-mdp" hidden role="dialog" aria-modal="true">
+  <div class="boite">
+    <h3 id="p-titre">Choisis ton mot de passe</h3>
+    <p class="aide" id="p-aide"></p>
+    <div class="champ" id="p-ancien-bloc"><label for="p-ancien">Mot de passe actuel</label><input id="p-ancien" type="password" autocomplete="current-password"></div>
+    <div class="champ"><label for="p-nouveau">Nouveau mot de passe (6 caractères minimum)</label><input id="p-nouveau" type="password" autocomplete="new-password"></div>
+    <div class="champ"><label for="p-confirme">Confirme-le</label><input id="p-confirme" type="password" autocomplete="new-password"></div>
+    <div class="erreur" id="p-erreur"></div>
+    <div class="boutons"><button class="btn" id="p-annuler">Annuler</button><button class="btn or" id="p-ok">Enregistrer</button></div>
+  </div>
+</div>
+
+<!-- Ajout / modification d'un lieu -->
+<div class="modale" id="m-lieu" hidden role="dialog" aria-modal="true">
+  <div class="boite large">
+    <h3 id="l-titre">Nouvel élément</h3>
+    <div class="defile">
+      <div class="champ"><label>Icône : <span class="choix-nom" id="l-icone-nom">aucune</span></label>
+        <input class="recherche" id="l-cherche" placeholder="Filtrer les icônes par nom…" aria-label="Filtrer les icônes par nom">
+        <div class="grille" id="l-types"></div></div>
+      <div class="champ"><label>Groupes <span class="aide" style="display:inline">(un ou plusieurs ; aucun = « Sans groupe »)</span></label><div class="coches" id="l-groupes"></div></div>
+      <div class="champ"><label for="l-taille">Taille sur la carte</label><select id="l-taille"></select></div>
+      <div class="champ"><label for="l-nom">Nom</label><input id="l-nom" maxlength="80" placeholder="Ex. : Mine de Sombreflot"></div>
+      <div class="champ"><label for="l-desc">Description (facultatif)</label><textarea id="l-desc" maxlength="1000" placeholder="Ce qu'on y trouve, conseils, dangers…"></textarea></div>
+    </div>
+    <div class="erreur" id="l-erreur"></div>
+    <div class="boutons"><button class="btn" id="l-annuler">Annuler</button><button class="btn or" id="l-ok">Enregistrer</button></div>
+  </div>
+</div>
+
+<!-- Groupe : créer ou modifier (nom + groupe parent) -->
+<div class="modale" id="m-groupe" hidden role="dialog" aria-modal="true">
+  <div class="boite">
+    <h3 id="g-titre">Nouveau groupe</h3>
+    <div class="champ"><label for="g-nom">Nom</label><input id="g-nom" maxlength="50" placeholder="Ex. : Guilde des voleurs"></div>
+    <div class="champ"><label for="g-parent">Dans le groupe</label><select id="g-parent"></select></div>
+    <p class="aide">Trois niveaux au maximum : groupe › sous-groupe › sous-sous-groupe.</p>
+    <div class="erreur" id="g-erreur"></div>
+    <div class="boutons"><button class="btn" id="g-annuler">Annuler</button><button class="btn or" id="g-ok">Enregistrer</button></div>
+  </div>
+</div>
+
+<!-- Bibliothèque des icônes -->
+<div class="modale" id="m-icones" hidden role="dialog" aria-modal="true">
+  <div class="boite large">
+    <h3>Bibliothèque des icônes</h3>
+    <p class="aide">Donne un nom aux icônes (il apparaît dans les filtres et sur les fiches) et choisis leur taille sur la carte : tous les éléments de cette icône la suivent, sauf ceux qui ont leur propre taille. Tout s'enregistre aussitôt.</p>
+    <div class="ajout-ic">
+      <span class="pastille" id="ia-apercu" aria-hidden="true"></span>
+      <label class="btn fichier" for="ia-fichier">🖼 Choisir une image…</label><input type="file" id="ia-fichier" accept="image/png,image/webp,image/jpeg,image/gif,image/svg+xml">
+      <input type="text" id="ia-nom" maxlength="40" placeholder="Nom de la nouvelle icône" aria-label="Nom de la nouvelle icône">
+      <button class="btn or" id="ia-ajouter" disabled>+ Ajouter</button>
+    </div>
+    <input class="recherche" id="i-cherche" placeholder="Chercher (nom ou numéro)…" aria-label="Chercher une icône" style="margin-bottom:10px">
+    <div class="defile"><div class="gestion" id="i-liste"></div></div>
+    <div class="boutons" style="margin-top:12px"><button class="btn or" id="i-fermer">Fermer</button></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  // ---------- Icônes (planche de 12 × 9) ----------
+  const NB_ICONES = 108, COLS = 12, RANGS = 9;
+  const persoDe = n => (S.persos || []).find(p => p.id === Number(n));
+  const num = v => { const n = Number(v); return (n >= 1 && n <= NB_ICONES) || persoDe(n) ? Math.floor(n) : 108; };
+  /** Toutes les icônes : la planche (1 à 108) puis celles ajoutées (1001 et plus). */
+  const tousIcones = () => { const l = []; for (let n = 1; n <= NB_ICONES; n++) l.push(n); return l.concat((S.persos || []).map(p => p.id)); };
+  /** Taille d'une icône sur la carte, et celle d'un élément (la sienne, sinon celle de son icône). */
+  const tailleIcone = n => Number(S.tailles[num(n)]) || 1;
+  const tailleLieu = l => Number(l.taille) || tailleIcone(l.type);
+  const TAILLES = [[0.5, 'Très petite'], [0.75, 'Petite'], [1, 'Normale'], [1.25, 'Grande'], [1.5, 'Très grande'], [2, 'Énorme'], [3, 'Géante']];
+  const optionsTailles = (val, vide) => (vide ? '<option value="">' + esc(vide) + '</option>' : '') +
+    TAILLES.map(([v, t]) => '<option value="' + v + '"' + (Number(val) === v ? ' selected' : '') + '>' + t + ' (×' + String(v).replace('.', ',') + ')</option>').join('');
+  function ico(n, taille) {
+    const p = persoDe(n);
+    if (p) return '<span class="ico" style="background:url(' + p.image + ') center / contain no-repeat' + (taille ? ';width:' + taille + 'px;height:' + taille + 'px' : '') + '"></span>';
+    const i = num(n) - 1, c = i % COLS, r = Math.floor(i / COLS);
+    return '<span class="ico" style="background-position:' + (c * 100 / (COLS - 1)) + '% ' + (r * 100 / (RANGS - 1)) + '%' +
+      (taille ? ';width:' + taille + 'px;height:' + taille + 'px' : '') + '"></span>';
+  }
+  function pastille(n, taille) { return '<span class="pastille">' + ico(n, taille) + '</span>'; }
+  function nomIcone(n) { return S.noms[num(n)] || ('Icône n° ' + num(n)); }
+  const $ = id => document.getElementById(id);
+  const ED = () => !!(S.jeton && S.moi && (S.moi.role === 'intendant' || S.moi.role === 'cartographe'));
+  const INTENDANT = () => !!(S.jeton && S.moi && S.moi.role === 'intendant');
+  const ROLES_NOMS = { intendant: '👑 Intendant', cartographe: '🧭 Cartographe', visiteur: '👁 Visiteur' };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const lireLocal = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const ecrireLocal = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+
+  const S = {
+    lieux: [], noms: {}, tailles: {}, persos: [], caches: {}, traces: [], groupes: [], grFermes: {}, grCaches: {}, outil: null, epaisseur: Number(lireLocal('carte-epaisseur')) || 5, mesTraits: [],
+    jeton: lireLocal('carte-jeton'), qui: '', moi: null, onglet: 'carte', comptes: [], tousGroupes: [],
+    choisi: null, mode: null, deplace: null, edite: null, pos: null, icone: 0,
+    vue: { s: 1, tx: 0, ty: 0 }, img: { w: 1, h: 1 }
+  };
+  try { const f = JSON.parse(lireLocal('carte-caches') || 'null'); if (f) S.caches = f; } catch (e) {}
+  const memoFiltres = () => ecrireLocal('carte-caches', JSON.stringify(S.caches));
+  try { S.grFermes = JSON.parse(lireLocal('carte-gr-fermes') || '{}') || {}; S.grCaches = JSON.parse(lireLocal('carte-gr-caches') || '{}') || {}; } catch (e) {}
+  const memoGroupes = () => { ecrireLocal('carte-gr-fermes', JSON.stringify(S.grFermes)); ecrireLocal('carte-gr-caches', JSON.stringify(S.grCaches)); };
+  // ---------- Arborescence des groupes (3 niveaux) ----------
+  const NIVEAUX_GROUPES = 3;
+  const grPar = id => S.groupes.find(g => g.id === id);
+  const parentDe = g => (g && g.parent && g.parent !== g.id && grPar(g.parent)) ? g.parent : '';
+  const sousGroupes = id => S.groupes.filter(g => parentDe(g) === id).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  const descendantsGr = id => { const out = [id]; for (let i = 0; i < out.length; i++) sousGroupes(out[i]).forEach(g => { if (out.indexOf(g.id) < 0) out.push(g.id); }); return out; };
+  const ancetresGr = id => { const out = []; let g = grPar(id); while (g && parentDe(g) && out.length < 10) { out.push(parentDe(g)); g = grPar(parentDe(g)); } return out; };
+  const niveauGr = id => 1 + ancetresGr(id).length;
+  const hauteurGr = id => 1 + Math.max(0, ...sousGroupes(id).map(g => hauteurGr(g.id)));
+  const cheminGr = id => ancetresGr(id).reverse().concat([id]).map(x => (grPar(x) || {}).nom || '').join(' › ');
+  /** Liste à plat, dans l'ordre de l'arbre : [{ g, niveau }]. */
+  function arbreGroupes(liste) {
+    const gs = liste || S.groupes, out = [];
+    const ok = id => gs.some(x => x.id === id);
+    const visite = (g, n) => { out.push({ g, niveau: n }); gs.filter(x => x.parent === g.id && x.id !== g.id).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).forEach(x => visite(x, n + 1)); };
+    gs.filter(g => !g.parent || !ok(g.parent) || g.parent === g.id).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).forEach(g => visite(g, 1));
+    return out;
+  }
+  /** Groupe masqué avec l'œil (lui ou un de ses parents). */
+  const grMasque = id => !!S.grCaches[id] || ancetresGr(id).some(a => S.grCaches[a]);
+  /** Groupes (existants) d'un lieu ; [] = sans groupe. */
+  const grsDe = l => (l.groupes || []).filter(id => S.groupes.some(g => g.id === id));
+  const dansGroupe = (l, id) => id ? grsDe(l).indexOf(id) >= 0 : !grsDe(l).length;
+
+  function api(fn, ...args) {
+    return new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko)[fn](...args));
+  }
+  let minuteur;
+  function toast(t, err) {
+    let el = document.querySelector('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
+    el.textContent = t; el.classList.toggle('err', !!err); el.hidden = false;
+    clearTimeout(minuteur); minuteur = setTimeout(() => { el.hidden = true; }, 3200);
+  }
+  function erreurTexte(e) { return String((e && e.message) || e).replace(/^Error:\s*/, '').replace(/^SESSION:\s*/, ''); }
+  function gererErreur(e) {
+    if (String((e && e.message) || e).indexOf('SESSION:') >= 0) { deconnecter(true); }
+    toast(erreurTexte(e), true);
+  }
+
+  // ---------- Vue : zoom et déplacement ----------
+  const vue = $('vue'), scene = $('scene');
+  function appliquer() {
+    const v = S.vue;
+    scene.style.transform = 'translate(' + v.tx + 'px,' + v.ty + 'px) scale(' + v.s + ')';
+    // pendant un geste, le navigateur déplace une image figée (fluide) ; à l'arrêt, il redessine à la vraie résolution (net)
+    scene.classList.add('bouge'); clearTimeout(appliquer.net); appliquer.net = setTimeout(() => scene.classList.remove('bouge'), 180);
+    planifierTuiles();
+    const inv = 1 / v.s;
+    document.querySelectorAll('.epingle').forEach(e => { e.style.transform = 'translate(-50%,-50%) scale(' + inv + ')'; });
+  }
+  /** Zone qu'on peut parcourir (en pixels de la scène) : la carte illustrée, élargie à toute la carte UESP en fond jour/nuit. */
+  function cadre() {
+    let x0 = 0, y0 = 0, x1 = S.img.w, y1 = S.img.h;
+    if (FOND.mode !== 'illustre') {
+      const m = matriceTuiles();
+      const g = UESP_MONDE.marge;
+      [[g, g], [UESP_MONDE.w - g, g], [g, UESP_MONDE.h - g], [UESP_MONDE.w - g, UESP_MONDE.h - g]].forEach(([u, w]) => {
+        const X = m.a * u + m.c * w + m.e, Y = m.b * u + m.d * w + m.f;
+        x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y);
+      });
+    }
+    return { x0, y0, x1, y1 };
+  }
+  function echelleImage() { const r = vue.getBoundingClientRect(); return Math.min(r.width / S.img.w, r.height / S.img.h); }
+  function echelleMin() { const r = vue.getBoundingClientRect(), k = cadre(); return Math.min(r.width / (k.x1 - k.x0), r.height / (k.y1 - k.y0)); }
+  function borner() {
+    const r = vue.getBoundingClientRect(), v = S.vue, k = cadre();
+    const w = (k.x1 - k.x0) * v.s, h = (k.y1 - k.y0) * v.s;
+    v.tx = w <= r.width ? (r.width - w) / 2 - k.x0 * v.s : Math.min(-k.x0 * v.s, Math.max(r.width - k.x1 * v.s, v.tx));
+    v.ty = h <= r.height ? (r.height - h) / 2 - k.y0 * v.s : Math.min(-k.y0 * v.s, Math.max(r.height - k.y1 * v.s, v.ty));
+  }
+  function zoomer(f, cx, cy) {
+    const r = vue.getBoundingClientRect(), v = S.vue;
+    if (cx == null) { cx = r.width / 2; cy = r.height / 2; }
+    const min = echelleMin(), max = FOND.mode === 'illustre' ? echelleImage() * 10 : Math.max(echelleImage() * 10, zoomMaxNet()), ns = Math.min(max, Math.max(min, v.s * f));
+    v.tx = cx - (cx - v.tx) * ns / v.s; v.ty = cy - (cy - v.ty) * ns / v.s; v.s = ns;
+    borner(); appliquer();
+  }
+  function toutVoir() { S.vue.s = echelleMin(); borner(); appliquer(); }
+  /** Vue d'arrivée : la carte remplit tout l'écran, rognée de 5 px, pour qu'aucun bord ne se voie. */
+  function vueArrivee() {
+    const r = vue.getBoundingClientRect(), k = cadre(), v = S.vue;
+    v.s = Math.max(r.width / (k.x1 - k.x0), r.height / (k.y1 - k.y0)) * (1 + 10 / Math.min(r.width, r.height));
+    v.tx = r.width / 2 - (k.x0 + k.x1) / 2 * v.s; v.ty = r.height / 2 - (k.y0 + k.y1) / 2 * v.s;
+    borner(); appliquer();
+  }
+  function centrerSur(l) {
+    const r = vue.getBoundingClientRect(), v = S.vue;
+    v.s = Math.max(v.s, echelleImage() * 2.2);
+    v.tx = r.width / 2 - l.x / 100 * S.img.w * v.s; v.ty = r.height / 2 - l.y / 100 * S.img.h * v.s;
+    borner(); appliquer();
+  }
+  // Pointeurs : glisser pour déplacer, pincer pour zoomer, clic pour choisir
+  const ptrs = new Map(); let depart = null, pince = null, bouge = false;
+  let trait = null;
+  vue.addEventListener('pointerdown', ev => {
+    if (ev.target.closest('.outils, .fiche, .bandeau, .barre-stylo, .comptes')) return;
+    if (S.outil === 'stylo' && ptrs.size === 0 && ev.button === 0) {
+      vue.setPointerCapture(ev.pointerId);
+      trait = { id: ev.pointerId, pts: [positionImage(ev)] };
+      dessinerEnCours();
+      return;
+    }
+    if (trait) { trait = null; dessinerEnCours(); }
+    vue.setPointerCapture(ev.pointerId);
+    ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (ptrs.size === 1) { depart = { x: ev.clientX, y: ev.clientY, tx: S.vue.tx, ty: S.vue.ty, cible: ev.target }; bouge = false; }
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pince = { d: Math.hypot(a.x - b.x, a.y - b.y), s: S.vue.s }; bouge = true; }
+  });
+  vue.addEventListener('pointermove', ev => {
+    if (trait && ev.pointerId === trait.id) {
+      const p = positionImage(ev), d = trait.pts[trait.pts.length - 1];
+      const px = Math.hypot((p.x - d.x) / 100 * S.img.w, (p.y - d.y) / 100 * S.img.h) * S.vue.s;
+      if (px >= 2) { trait.pts.push(p); dessinerEnCours(); }
+      return;
+    }
+    if (!ptrs.has(ev.pointerId)) return;
+    ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (ptrs.size === 2 && pince) {
+      const [a, b] = [...ptrs.values()], r = vue.getBoundingClientRect();
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      zoomer(pince.s * d / pince.d / S.vue.s, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+    } else if (depart) {
+      const dx = ev.clientX - depart.x, dy = ev.clientY - depart.y;
+      if (!bouge && Math.hypot(dx, dy) > 5) { bouge = true; vue.classList.add('glisse'); }
+      if (bouge) { S.vue.tx = depart.tx + dx; S.vue.ty = depart.ty + dy; borner(); appliquer(); }
+    }
+  });
+  function fin(ev) {
+    if (trait && ev.pointerId === trait.id) {
+      const t = trait; trait = null;
+      if (ev.type === 'pointerup') finirTrait(t.pts); else dessinerEnCours();
+      return;
+    }
+    if (!ptrs.has(ev.pointerId)) return;
+    ptrs.delete(ev.pointerId);
+    if (ptrs.size < 2) pince = null;
+    if (ptrs.size === 0) {
+      vue.classList.remove('glisse');
+      if (!bouge && depart && ev.type === 'pointerup') clicCarte(ev, depart.cible);
+      depart = null;
+    }
+  }
+  vue.addEventListener('pointerup', fin); vue.addEventListener('pointercancel', fin);
+  vue.addEventListener('wheel', ev => { if (ev.target.closest('.comptes')) return; ev.preventDefault(); const r = vue.getBoundingClientRect(); zoomer(ev.deltaY < 0 ? 1.2 : 1 / 1.2, ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
+  $('zoom-plus').onclick = () => zoomer(1.4);
+  $('zoom-moins').onclick = () => zoomer(1 / 1.4);
+  $('zoom-tout').onclick = toutVoir;
+  window.addEventListener('resize', () => { if (S.vue.s < echelleMin()) S.vue.s = echelleMin(); borner(); appliquer(); });
+
+  // ---------- Fond de carte détaillé : tuiles de la carte UESP chargées à la demande ----------
+  // Les éléments restent en % de la carte illustrée ; un calage (repères : lacs Ilinalta, Honrich, Geir,
+  // estuaires de Solitude et Vendeaume) relie ces % aux coordonnées de la carte UESP (pixels au zoom 11).
+  const CALAGE = { ax: 7.09204554, bx: 0.20706447, cx: 106.40357674, ay: 0.2524244, by: 5.62730335, cy: 97.13256605 }; // w = ax·x% + bx·y% + cx
+  const FONDS = ['jour', 'nuit'];
+  const LIB_FOND = { jour: 'Carte de jour', nuit: 'Carte de nuit' };
+  const FOND = { mode: FONDS.indexOf(lireLocal('carte-fond')) >= 0 ? lireLocal('carte-fond') : 'jour', cache: {}, attente: false };
+  const tuiles = $('tuiles');
+  /** Matrice CSS qui place le repère UESP (zoom 11) dans le repère de la scène (pixels de la carte illustrée). */
+  function matriceTuiles() {
+    const k = CALAGE, det = k.ax * k.by - k.bx * k.ay, W = S.img.w / 100, H = S.img.h / 100;
+    // % = inverse(A) · (w − c)
+    const i11 = k.by / det, i12 = -k.bx / det, i21 = -k.ay / det, i22 = k.ax / det;
+    const a = i11 * W, c = i12 * W, b = i21 * H, d = i22 * H;
+    const e = -(i11 * k.cx + i12 * k.cy) * W, f = -(i21 * k.cx + i22 * k.cy) * H;
+    return { a, b, c, d, e, f };
+  }
+  /** Pixels de la scène par pixel UESP (zoom 11). */
+  const echelleTuiles = () => { const m = matriceTuiles(); return Math.hypot(m.a, m.b); };
+  /** Zoom maximal net : les images les plus fines de l'UESP (niveau 17) affichées à leur taille réelle. */
+  const zoomMaxNet = () => Math.pow(2, 17 - 11) / echelleTuiles();
+  /** Tuiles hébergées par nous (GitHub Pages) jusqu'au niveau TUILES.zoomMax ; au-delà, ou si une image manque, celles de l'UESP. */
+  const TUILES = { base: '__TUILES_BASE__'.replace(/\/+$/, ''), zoomMax: Number('__TUILES_ZOOM_MAX__') || 0 };
+  const urlUesp = (nuit, z, x, y) => 'https://maps.uesp.net/srmap/' + (nuit ? 'night' : 'color') + '/zoom' + z + '/skyrim-' + x + '-' + y + '-' + z + '.jpg';
+  const urlTuile = (nuit, z, x, y) => TUILES.base && TUILES.base.indexOf('__') !== 0 && z <= TUILES.zoomMax
+    ? TUILES.base + '/' + (nuit ? 'nuit' : 'jour') + '/zoom' + z + '/skyrim-' + x + '-' + y + '-' + z + '.jpg'
+    : urlUesp(nuit, z, x, y);
+  /** Étendue utile de la carte UESP, en pixels du niveau 11 (au-delà : mer et bordure vides). */
+  const UESP_MONDE = { w: 960, h: 752, marge: 60 };
+  const versUesp = (xp, yp) => ({ x: CALAGE.ax * xp + CALAGE.bx * yp + CALAGE.cx, y: CALAGE.ay * xp + CALAGE.by * yp + CALAGE.cy });
+  function planifierTuiles() { if (FOND.attente || !S.img) return; FOND.attente = true; requestAnimationFrame(() => { FOND.attente = false; dessinerTuiles(); }); }
+  function dessinerTuiles() {
+    const actif = true;
+    tuiles.hidden = false; $('credit-uesp').hidden = false;
+    if (!actif || !S.img) return;
+    const m = matriceTuiles();
+    tuiles.style.transform = 'matrix(' + [m.a, m.b, m.c, m.d, m.e, m.f].join(',') + ')';
+    // niveau de zoom UESP adapté à l'échelle affichée et à la densité de l'écran (écrans haute définition)
+    const pxParW = Math.hypot(m.a, m.b) * S.vue.s * (window.devicePixelRatio || 1);
+    const z = Math.max(10, Math.min(17, Math.ceil(11 + Math.log2(pxParW) - 0.15)));
+    const taille = 256 / Math.pow(2, z - 11), n = Math.pow(2, z - 9);
+    // zone visible, convertie dans le repère UESP
+    const r = vue.getBoundingClientRect(), v = S.vue;
+    const coins = [[0, 0], [r.width, 0], [0, r.height], [r.width, r.height]].map(([px, py]) => versUesp((px - v.tx) / v.s / S.img.w * 100, (py - v.ty) / v.s / S.img.h * 100));
+    const xs = coins.map(p => p.x), ys = coins.map(p => p.y);
+    const x0 = Math.max(0, Math.floor(Math.min(...xs) / taille)), x1 = Math.min(n - 1, Math.floor(Math.max(...xs) / taille));
+    const y0 = Math.max(0, Math.floor(Math.min(...ys) / taille)), y1 = Math.min(n - 1, Math.floor(Math.max(...ys) / taille));
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 400) return; // garde-fou
+    const voulues = {};
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const cle = FOND.mode + '/' + z + '/' + x + '/' + y; voulues[cle] = true;
+      if (FOND.cache[cle]) continue;
+      const im = new Image(); im.alt = ''; im.draggable = false; im.decoding = 'async';
+      im.style.left = (x * taille) + 'px'; im.style.top = (y * taille) + 'px'; im.style.width = (taille * 1.008) + 'px'; im.style.height = (taille * 1.008) + 'px'; // léger chevauchement : pas de joint visible
+      const nuit = FOND.mode === 'nuit', secours = urlUesp(nuit, z, x, y);
+      im.onerror = () => { if (im.src !== secours) im.src = secours; else im.style.visibility = 'hidden'; };
+      im.src = urlTuile(nuit, z, x, y);
+      im.dataset.z = z; FOND.cache[cle] = im; tuiles.appendChild(im);
+    }
+    // on garde les tuiles du niveau inférieur sous les nouvelles le temps qu'elles arrivent, on retire le reste
+    Object.keys(FOND.cache).forEach(cle => {
+      if (voulues[cle]) { FOND.cache[cle].style.zIndex = 2; return; }
+      const im = FOND.cache[cle], zz = Number(im.dataset.z);
+      if (cle.indexOf(FOND.mode + '/') === 0 && zz === z - 1 && Object.keys(FOND.cache).length < 600) { im.style.zIndex = 1; return; }
+      im.remove(); delete FOND.cache[cle];
+    });
+  }
+  function changerFond() {
+    FOND.mode = FONDS[(FONDS.indexOf(FOND.mode) + 1) % FONDS.length];
+    ecrireLocal('carte-fond', FOND.mode);
+    Object.keys(FOND.cache).forEach(c => { FOND.cache[c].remove(); delete FOND.cache[c]; });
+    $('fond-choix').title = 'Fond : ' + LIB_FOND[FOND.mode] + ' (cliquer pour changer)';
+    zoomer(1); // recadre (la zone parcourable et les limites de zoom dépendent du fond)
+    toast('Fond : ' + LIB_FOND[FOND.mode]);
+  }
+  $('fond-choix').onclick = changerFond;
+  $('fond-choix').title = 'Fond : ' + LIB_FOND[FOND.mode] + ' (cliquer pour changer)';
+
+  function positionImage(ev) {
+    const r = vue.getBoundingClientRect(), v = S.vue;
+    const x = (ev.clientX - r.left - v.tx) / v.s / S.img.w * 100, y = (ev.clientY - r.top - v.ty) / v.s / S.img.h * 100;
+    return { x: Math.min(100, Math.max(0, x)), y: Math.min(100, Math.max(0, y)) };
+  }
+  function clicCarte(ev, cible) {
+    if (S.outil === 'gomme') {
+      const g = cible && cible.closest && cible.closest('[data-trace]');
+      if (g) effacerTrait(g.dataset.trace);
+      return;
+    }
+    const ep = cible && cible.closest && cible.closest('.epingle');
+    if (S.mode === 'ajout') { S.mode = null; S.pos = positionImage(ev); ouvrirFormulaire(null); dessiner(); return; }
+    if (S.mode === 'deplacer') {
+      const l = S.lieux.find(x => x.id === S.deplace), pos = positionImage(ev);
+      S.mode = null; S.deplace = null; dessiner();
+      if (l) api('enregistrerLieu', S.jeton, Object.assign({}, l, pos)).then(d => { S.lieux = d; S.choisi = l.id; dessiner(); toast('Élément déplacé.'); }).catch(gererErreur);
+      return;
+    }
+    if (ep) { S.choisi = ep.dataset.id; dessiner(); return; }
+    if (S.choisi) { S.choisi = null; dessiner(); }
+  }
+
+  // ---------- Routes dessinées au stylo ----------
+  // Lissage : courbes passant par les milieux des segments
+  function chemin(pts) {
+    const P = pts.map(p => [p[0] / 100 * S.img.w, p[1] / 100 * S.img.h]);
+    if (P.length < 3) return 'M' + P.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
+    let d = 'M' + P[0][0].toFixed(1) + ' ' + P[0][1].toFixed(1);
+    for (let i = 1; i < P.length - 1; i++) {
+      const mx = (P[i][0] + P[i + 1][0]) / 2, my = (P[i][1] + P[i + 1][1]) / 2;
+      d += ' Q' + P[i][0].toFixed(1) + ' ' + P[i][1].toFixed(1) + ' ' + mx.toFixed(1) + ' ' + my.toFixed(1);
+    }
+    const z = P[P.length - 1]; return d + ' L' + z[0].toFixed(1) + ' ' + z[1].toFixed(1);
+  }
+  // Simplification (Ramer-Douglas-Peucker) en pixels de l'image
+  function simplifier(P, tol) {
+    if (P.length < 3) return P;
+    const [a, b] = [P[0], P[P.length - 1]]; let iMax = 0, dMax = 0;
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+    for (let i = 1; i < P.length - 1; i++) {
+      const d = Math.abs(dy * P[i][0] - dx * P[i][1] + b[0] * a[1] - b[1] * a[0]) / L;
+      if (d > dMax) { dMax = d; iMax = i; }
+    }
+    if (dMax <= tol) return [a, b];
+    return simplifier(P.slice(0, iMax + 1), tol).slice(0, -1).concat(simplifier(P.slice(iMax), tol));
+  }
+  function dessinerTraces() {
+    const svg = $('traces');
+    svg.setAttribute('width', S.img.w); svg.setAttribute('height', S.img.h);
+    svg.setAttribute('viewBox', '0 0 ' + S.img.w + ' ' + S.img.h);
+    svg.innerHTML = S.traces.map(t => {
+      const d = chemin(t.points);
+      return '<g data-trace="' + esc(t.id) + '"><path d="' + d + '" stroke-width="' + t.epaisseur + '"></path>' +
+        '<path class="zone" d="' + d + '" stroke-width="' + Math.max(28, t.epaisseur * 4) + '"></path><title>' + esc('Tracé par ' + (t.modifie_par || '?') + (t.modifie_le ? ' le ' + t.modifie_le : '')) + '</title></g>';
+    }).join('') + '<path class="encours" id="trait-encours" stroke-width="' + S.epaisseur + '"></path>';
+  }
+  function dessinerEnCours() {
+    const p = $('trait-encours'); if (!p) return;
+    p.setAttribute('stroke-width', S.epaisseur);
+    p.setAttribute('d', trait && trait.pts.length > 1 ? chemin(trait.pts.map(q => [q.x, q.y])) : '');
+  }
+  async function finirTrait(pts) {
+    const Ppx = pts.map(q => [q.x / 100 * S.img.w, q.y / 100 * S.img.h]);
+    const simp = simplifier(Ppx, Math.max(0.6, 1.2 / S.vue.s));
+    const long = Ppx.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - Ppx[i][0], p[1] - Ppx[i][1]), 0);
+    if (simp.length < 2 || long * S.vue.s < 6) { dessinerEnCours(); return; }
+    const enPct = simp.map(p => [p[0] / S.img.w * 100, p[1] / S.img.h * 100]);
+    // affichage immédiat en attendant l'enregistrement
+    const tmp = { id: 'tmp' + Date.now(), points: enPct, epaisseur: S.epaisseur, modifie_par: S.moi ? S.moi.nom : '' };
+    S.traces.push(tmp); dessinerTraces();
+    try {
+      const avant = new Set(S.traces.map(t => t.id));
+      const d = await api('enregistrerTrace', S.jeton, { points: enPct, epaisseur: S.epaisseur });
+      const nouveau = d.find(t => !avant.has(t.id)); if (nouveau) S.mesTraits.push(nouveau.id);
+      S.traces = d; dessinerTraces();
+    } catch (e) { S.traces = S.traces.filter(t => t !== tmp); dessinerTraces(); gererErreur(e); }
+  }
+  async function effacerTrait(id) {
+    if (String(id).indexOf('tmp') === 0) return;
+    if (!confirm('Effacer ce tracé ?')) return;
+    try { S.traces = await api('supprimerTrace', S.jeton, id); S.mesTraits = S.mesTraits.filter(x => x !== id); dessinerTraces(); toast('Tracé effacé.'); } catch (e) { gererErreur(e); }
+  }
+  function choisirOutil(o) {
+    S.outil = o; S.mode = null; S.choisi = null; trait = null;
+    dessiner();
+  }
+  $('o-stylo').onclick = () => choisirOutil('stylo');
+  $('o-gomme').onclick = () => choisirOutil('gomme');
+  $('o-fermer').onclick = () => choisirOutil(null);
+  $('o-annuler').onclick = async () => {
+    const id = S.mesTraits[S.mesTraits.length - 1];
+    if (!id) { toast('Rien à annuler.'); return; }
+    try { S.traces = await api('supprimerTrace', S.jeton, id); S.mesTraits.pop(); dessinerTraces(); toast('Dernier trait effacé.'); } catch (e) { S.mesTraits.pop(); gererErreur(e); }
+  };
+  $('barre-stylo').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-ep]'); if (!b) return;
+    S.epaisseur = Number(b.dataset.ep); ecrireLocal('carte-epaisseur', String(S.epaisseur)); dessiner();
+  });
+
+  // ---------- Affichage ----------
+  function visiblesFiltres() {
+    const q = $('recherche').value.trim().toLowerCase();
+    // un lieu reste visible tant qu'un de ses groupes est affiché
+    const grVisible = l => { const gs = grsDe(l); return gs.length ? gs.some(g => !grMasque(g)) : !S.grCaches._sans; };
+    return S.lieux.filter(l => !S.caches[num(l.type)] && grVisible(l) && (!q || (l.nom + ' ' + l.description + ' ' + nomIcone(l.type)).toLowerCase().indexOf(q) >= 0));
+  }
+  // Icônes à montrer dans les filtres : celles posées sur la carte + celles qui ont un nom
+  function iconesFiltres() {
+    const nb = {};
+    S.lieux.forEach(l => { const n = num(l.type); nb[n] = (nb[n] || 0) + 1; });
+    Object.keys(S.noms).forEach(n => { if (!(n in nb)) nb[n] = 0; });
+    return Object.keys(nb).map(Number).sort((a, b) => {
+      const na = S.noms[a], nb2 = S.noms[b];
+      if (na && nb2) return na.localeCompare(nb2, 'fr');
+      if (na || nb2) return na ? -1 : 1;
+      return a - b;
+    }).map(n => ({ n, nb: nb[n] }));
+  }
+  function ligneLieu(l) {
+    return '<div class="ligne' + (S.choisi === l.id ? ' actif' : '') + '" data-ligne="' + esc(l.id) + '"' + (ED() ? ' draggable="true"' : '') + '>' + pastille(l.type, 22) +
+      '<div>' + esc(l.nom) + '<small>' + esc(nomIcone(l.type)) + '</small></div></div>';
+  }
+  function dessinerListe() {
+    const q = $('recherche').value.trim().toLowerCase();
+    const corresp = S.lieux.filter(l => !S.caches[num(l.type)] && (!q || (l.nom + ' ' + l.description + ' ' + nomIcone(l.type)).toLowerCase().indexOf(q) >= 0))
+      .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    if (!S.lieux.length && !S.groupes.length) {
+      $('liste').innerHTML = '<div class="vide">Aucun lieu pour l\'instant.' + (ED() ? ' Clique sur « + Ajouter » puis sur la carte.' : '') + '</div>';
+      return;
+    }
+    if (!S.groupes.length) {
+      $('liste').innerHTML = corresp.length ? corresp.map(ligneLieu).join('') : '<div class="vide">Aucun lieu ne correspond aux filtres.</div>';
+      return;
+    }
+    const dansArbre = (l, id) => grsDe(l).some(g => descendantsGr(id).indexOf(g) >= 0);
+    const bloc = (g, niveau) => {
+      const cle = g.id || '_sans';
+      const items = corresp.filter(l => dansGroupe(l, g.id));
+      const enfants = g.id ? sousGroupes(g.id) : [];
+      const total = g.id ? S.lieux.filter(l => dansArbre(l, g.id)).length : S.lieux.filter(l => dansGroupe(l, '')).length;
+      const html = enfants.map(e => bloc(e, niveau + 1)).join('');
+      if (!g.id && !total) return '';
+      if (q && !items.length && !html) return '';
+      const ferme = S.grFermes[cle] && !q, cache = !!S.grCaches[cle];
+      return '<div class="groupe' + (ferme ? ' ferme' : '') + (cache ? ' cache' : '') + '" data-groupe="' + esc(g.id) + '">' +
+        '<div class="gr-tete" data-replier="' + esc(cle) + '"><span class="chev">▾</span>' +
+        '<button class="oeil' + (cache ? ' off' : '') + '" data-oeil="' + esc(cle) + '" title="' + (cache ? 'Afficher ce groupe sur la carte' : 'Masquer ce groupe' + (enfants.length ? ' et ses sous-groupes' : '') + ' sur la carte') + '">👁</button>' +
+        '<span class="gr-nom" title="' + esc(g.id ? cheminGr(g.id) : g.nom) + '">' + esc(g.nom) + '</span><span class="nb" title="Lieux de ce groupe et de ses sous-groupes">' + total + '</span>' +
+        (ED() && g.id ? (niveau < NIVEAUX_GROUPES ? '<button class="sous" data-sous-gr="' + esc(g.id) + '" title="Ajouter un sous-groupe">＋</button>' : '') +
+          '<button data-renommer-gr="' + esc(g.id) + '" title="Renommer ou déplacer le groupe">✎</button><button data-suppr-gr="' + esc(g.id) + '" title="Supprimer le groupe">🗑</button>' : '') +
+        '</div><div class="gr-corps">' + html + (items.length ? items.map(ligneLieu).join('') : (html ? '' : '<div class="vide">' + (ED() ? 'Glisse des lieux ici.' : 'Vide.') + '</div>')) + '</div></div>';
+    };
+    $('liste').innerHTML = arbreGroupes().filter(x => x.niveau === 1).map(x => bloc(x.g, 1)).join('') + bloc({ id: '', nom: 'Sans groupe' }, 1);
+  }
+  function dessiner() {
+    // filtres
+    const fi = iconesFiltres();
+    $('filtres').innerHTML = fi.length ? fi.map(f =>
+      '<label class="filtre' + (S.caches[f.n] ? ' off' : '') + '"><input type="checkbox" data-filtre="' + f.n + '"' + (S.caches[f.n] ? '' : ' checked') + '>' +
+        pastille(f.n, 24) + esc(nomIcone(f.n)) + '<span class="nb">' + f.nb + '</span></label>'
+    ).join('') : '<div class="vide">Les filtres apparaîtront ici dès qu\'une icône sera nommée ou posée sur la carte.</div>';
+    // épingles
+    const vis = visiblesFiltres();
+    $('epingles').innerHTML = vis.map(l =>
+      '<button class="epingle' + (S.choisi === l.id ? ' choisi' : '') + '" data-id="' + esc(l.id) + '" style="left:' + (l.x / 100 * S.img.w) + 'px;top:' + (l.y / 100 * S.img.h) + 'px;--k:' + tailleLieu(l) + '" title="' + esc(l.nom) + '" aria-label="' + esc(nomIcone(l.type) + ' : ' + l.nom) + '">' +
+        ico(l.type) + (S.choisi === l.id ? '<span class="etiq">' + esc(l.nom) + '</span>' : '') + '</button>'
+    ).join('');
+    // liste (rangée par groupes)
+    dessinerListe();
+    // fiche
+    const l = S.lieux.find(x => x.id === S.choisi);
+    if (l) {
+      $('fiche').hidden = false;
+      $('fiche').innerHTML = '<button class="fermer" id="f-fermer" aria-label="Fermer">×</button><h3 style="display:flex;align-items:center;gap:8px">' + pastille(l.type, 22) + esc(l.nom) + '</h3><div class="type">' + esc(nomIcone(l.type)) + '</div>' +
+        (grsDe(l).length ? '<div class="type">📁 ' + grsDe(l).map(id => esc(cheminGr(id))).join(' · ') + '</div>' : '') +
+        (l.description ? '<p class="desc">' + esc(l.description) + '</p>' : '') +
+        (l.modifie_par ? '<div class="meta">Ajouté ou modifié par ' + esc(l.modifie_par) + (l.modifie_le ? ', le ' + esc(l.modifie_le) : '') + '</div>' : '') +
+        (ED() ? '<div class="actions"><button class="btn" id="f-modifier">Modifier</button><button class="btn" id="f-deplacer">Déplacer</button><button class="btn danger" id="f-supprimer">Supprimer</button></div>' : '');
+      $('f-fermer').onclick = () => { S.choisi = null; dessiner(); };
+      if (ED()) {
+        $('f-modifier').onclick = () => ouvrirFormulaire(l);
+        $('f-deplacer').onclick = () => { S.mode = 'deplacer'; S.deplace = l.id; dessiner(); };
+        $('f-supprimer').onclick = () => supprimer(l);
+      }
+    } else $('fiche').hidden = true;
+    // bandeau
+    const outil = ED() ? S.outil : null; if (!ED()) S.outil = null;
+    $('barre-stylo').hidden = !outil;
+    $('o-stylo').classList.toggle('actif', outil === 'stylo');
+    $('o-gomme').classList.toggle('actif', outil === 'gomme');
+    document.querySelectorAll('#barre-stylo [data-ep]').forEach(b => b.classList.toggle('actif', Number(b.dataset.ep) === S.epaisseur));
+    vue.classList.toggle('stylo', outil === 'stylo'); vue.classList.toggle('gomme', outil === 'gomme');
+    dessinerEnCours();
+    $('bandeau').hidden = !S.mode && !outil;
+    if (outil) $('bandeau').textContent = outil === 'stylo' ? '✏️ Maintiens le clic et dessine la route. Molette ou +/− pour zoomer. Pour déplacer la carte, clique sur « Terminé ».' : '🧽 Clique sur un tracé pour l\'effacer.';
+    if (!outil)
+    $('bandeau').textContent = S.mode === 'ajout' ? '📍 Clique sur la carte à l\'endroit voulu (Échap pour annuler)' :
+      S.mode === 'deplacer' ? '📍 Clique sur la nouvelle position (Échap pour annuler)' : '';
+    vue.classList.toggle('placement', !!S.mode);
+    // édition
+    const tete = S.moi ? '<span class="qui">' + esc(ROLES_NOMS[S.moi.role] || '') + ' — ' + esc(S.moi.nom) + '</span>' : '';
+    $('edition').innerHTML = ED()
+      ? tete + '<button class="btn' + (S.mode === 'ajout' ? ' actif' : ' or') + '" id="e-ajouter">' + (S.mode === 'ajout' ? 'Annuler' : '+ Ajouter') + '</button><button class="btn' + (S.outil ? ' actif' : '') + '" id="e-stylo">✏️ Dessiner les routes</button><button class="btn" id="e-groupe">+ Groupe</button><button class="btn" id="e-icones">🖼 Icônes</button><button class="btn" id="e-mdp">Mon mot de passe</button><button class="btn" id="e-quitter">Se déconnecter</button>'
+      : tete + '<button class="btn" id="e-mdp">Mon mot de passe</button><button class="btn" id="e-quitter">Se déconnecter</button>';
+    if (ED()) {
+      $('e-ajouter').onclick = () => { S.outil = null; S.mode = S.mode === 'ajout' ? null : 'ajout'; S.choisi = null; dessiner(); };
+      $('e-icones').onclick = ouvrirIcones;
+      $('e-groupe').onclick = nouveauGroupe;
+      $('e-stylo').onclick = () => choisirOutil(S.outil ? null : 'stylo');
+    }
+    if (S.moi) { $('e-mdp').onclick = () => ouvrirMdp(false); $('e-quitter').onclick = () => deconnecter(false); }
+    $('onglets').hidden = !INTENDANT();
+    if (!INTENDANT() && S.onglet !== 'carte') S.onglet = 'carte';
+    $('t-carte').classList.toggle('actif', S.onglet === 'carte'); $('t-comptes').classList.toggle('actif', S.onglet === 'comptes');
+    $('comptes').hidden = S.onglet !== 'comptes';
+    appliquer();
+  }
+
+  $('filtres').addEventListener('change', ev => { const k = ev.target.dataset.filtre; if (!k) return; if (ev.target.checked) delete S.caches[k]; else S.caches[k] = true; memoFiltres(); dessiner(); });
+  $('tout').onclick = () => { S.caches = {}; memoFiltres(); dessiner(); };
+  $('rien').onclick = () => { S.caches = {}; tousIcones().forEach(n => { S.caches[n] = true; }); memoFiltres(); dessiner(); };
+  $('recherche').oninput = dessiner;
+  $('epingles').addEventListener('click', ev => { if (ev.detail !== 0) return; const ep = ev.target.closest('.epingle'); if (ep) { S.choisi = ep.dataset.id; dessiner(); } });
+  $('liste').onclick = ev => {
+    const oeil = ev.target.closest('[data-oeil]');
+    if (oeil) { const k = oeil.dataset.oeil; if (S.grCaches[k]) delete S.grCaches[k]; else S.grCaches[k] = true; memoGroupes(); dessiner(); return; }
+    const sg = ev.target.closest('[data-sous-gr]'); if (sg) { ouvrirGroupe(null, sg.dataset.sousGr); return; }
+    const ren = ev.target.closest('[data-renommer-gr]'); if (ren) { renommerGroupe(ren.dataset.renommerGr); return; }
+    const sup = ev.target.closest('[data-suppr-gr]'); if (sup) { supprimerGroupe(sup.dataset.supprGr); return; }
+    const tete = ev.target.closest('[data-replier]');
+    if (tete) { const k = tete.dataset.replier; if (S.grFermes[k]) delete S.grFermes[k]; else S.grFermes[k] = true; memoGroupes(); dessinerListe(); return; }
+    const li = ev.target.closest('[data-ligne]'); if (!li) return; const l = S.lieux.find(x => x.id === li.dataset.ligne); if (l) { S.choisi = l.id; centrerSur(l); dessiner(); }
+  };
+  // ---------- Groupes ----------
+  let grEdite = null;
+  /** Fenêtre groupe : g = groupe à modifier (null = nouveau), parent = parent proposé. */
+  function ouvrirGroupe(g, parent) {
+    grEdite = g ? g.id : null;
+    $('g-titre').textContent = g ? 'Modifier « ' + g.nom + ' »' : (parent ? 'Nouveau sous-groupe' : 'Nouveau groupe');
+    $('g-nom').value = g ? g.nom : '';
+    const interdits = g ? descendantsGr(g.id) : [], h = g ? hauteurGr(g.id) : 1;
+    const choix = arbreGroupes().filter(x => interdits.indexOf(x.g.id) < 0 && x.niveau + h <= NIVEAUX_GROUPES);
+    const actuel = g ? parentDe(g) : (parent || '');
+    $('g-parent').innerHTML = '<option value="">— Aucun (premier niveau) —</option>' + choix.map(x =>
+      '<option value="' + esc(x.g.id) + '"' + (x.g.id === actuel ? ' selected' : '') + '>' + '\u00a0\u00a0\u00a0'.repeat(x.niveau - 1) + esc(x.g.nom) + '</option>').join('');
+    $('g-erreur').textContent = ''; $('m-groupe').hidden = false; $('g-nom').focus();
+  }
+  function nouveauGroupe() { ouvrirGroupe(null, ''); }
+  function renommerGroupe(id) { const g = grPar(id); if (g) ouvrirGroupe(g); }
+  $('g-annuler').onclick = () => { $('m-groupe').hidden = true; };
+  $('g-nom').addEventListener('keydown', ev => { if (ev.key === 'Enter') $('g-ok').click(); });
+  $('g-ok').onclick = async () => {
+    const nom = $('g-nom').value.trim(), parent = $('g-parent').value;
+    if (!nom) { $('g-erreur').textContent = 'Donne un nom au groupe.'; return; }
+    $('g-ok').disabled = true;
+    try {
+      if (grEdite) { S.groupes = await api('renommerGroupe', S.jeton, grEdite, nom, parent); toast('Groupe modifié.'); }
+      else { const r = await api('creerGroupe', S.jeton, nom, parent); S.groupes = r.groupes; toast('Groupe « ' + nom + ' » créé. Glisse tes lieux dedans.'); }
+      if (parent) { delete S.grFermes[parent]; ancetresGr(parent).forEach(a => delete S.grFermes[a]); memoGroupes(); }
+      $('m-groupe').hidden = true; dessiner();
+    } catch (e) { $('g-erreur').textContent = erreurTexte(e); if (String(e && e.message || e).indexOf('SESSION:') >= 0) { $('m-groupe').hidden = true; gererErreur(e); } }
+    finally { $('g-ok').disabled = false; }
+  };
+  async function supprimerGroupe(id) {
+    const g = S.groupes.find(x => x.id === id); if (!g) return;
+    if (!confirm('Supprimer le groupe « ' + g.nom + ' » ?\nSes lieux restent sur la carte' + (sousGroupes(id).length ? ' et ses sous-groupes remontent d\'un niveau' : '') + '.')) return;
+    try { const r = await api('supprimerGroupe', S.jeton, id); S.groupes = r.groupes; S.lieux = r.lieux; delete S.grFermes[id]; delete S.grCaches[id]; memoGroupes(); dessiner(); toast('Groupe supprimé.'); } catch (e) { gererErreur(e); }
+  }
+  /** Glisser un lieu d'un groupe (depuis) vers un autre : ses autres groupes ne changent pas. */
+  async function ranger(lieuId, groupeId, depuis) {
+    const l = S.lieux.find(x => x.id === lieuId); if (!l || groupeId === depuis) return;
+    const avant = (l.groupes || []).slice();
+    l.groupes = grsDe(l).filter(x => x !== depuis); if (groupeId && l.groupes.indexOf(groupeId) < 0) l.groupes.push(groupeId);
+    dessiner();
+    try { S.lieux = await api('rangerLieu', S.jeton, lieuId, groupeId, depuis); dessiner(); }
+    catch (e) { l.groupes = avant; dessiner(); gererErreur(e); }
+  }
+  let glisse = null, glisseDepuis = '';
+  $('liste').addEventListener('dragstart', ev => {
+    const li = ev.target.closest('[data-ligne]'); if (!li || !ED()) return;
+    glisse = li.dataset.ligne; li.classList.add('glisse');
+    const gr = li.closest('.groupe'); glisseDepuis = gr ? (gr.dataset.groupe || '') : '';
+    ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setData('text/plain', glisse); } catch (e) {}
+  });
+  $('liste').addEventListener('dragend', () => { glisse = null; document.querySelectorAll('.ligne.glisse, .groupe.cible').forEach(e => e.classList.remove('glisse', 'cible')); });
+  $('liste').addEventListener('dragover', ev => {
+    const g = glisse && ev.target.closest('.groupe'); if (!g) return;
+    ev.preventDefault(); ev.dataTransfer.dropEffect = 'move';
+    document.querySelectorAll('.groupe.cible').forEach(e => { if (e !== g) e.classList.remove('cible'); }); g.classList.add('cible');
+  });
+  $('liste').addEventListener('drop', ev => {
+    const g = glisse && ev.target.closest('.groupe'); if (!g) return;
+    ev.preventDefault(); const id = glisse; glisse = null; ranger(id, g.dataset.groupe || '', glisseDepuis);
+  });
+
+  // ---------- Édition ----------
+  async function remplirComptes() {
+    const voulu = $('c-nom').value || lireLocal('carte-nom') || '';
+    try {
+      const noms = await api('nomsComptes');
+      $('c-nom').innerHTML = '<option value="">— Choisis ton compte —</option>' + noms.map(n => '<option' + (n === voulu ? ' selected' : '') + '>' + esc(n) + '</option>').join('');
+    } catch (e) { $('c-nom').innerHTML = '<option value="">Impossible de charger les comptes</option>'; }
+  }
+  function montrerConnexion(msg) {
+    document.body.classList.add('deconnecte');
+    remplirComptes().then(() => { if ($('c-nom').value) $('c-mdp').focus(); });
+    $('c-mdp').value = ''; $('c-erreur').textContent = msg || '';
+    $('m-connexion').hidden = false; ($('c-nom').value ? $('c-mdp') : $('c-nom')).focus();
+  }
+  async function connexion() {
+    $('c-erreur').textContent = '';
+    if (!$('c-nom').value) { $('c-erreur').textContent = 'Choisis ton compte dans la liste.'; return; }
+    $('c-ok').disabled = true;
+    try {
+      const r = await api('connexion', $('c-nom').value, $('c-mdp').value);
+      S.jeton = r.jeton; S.moi = r.moi; ecrireLocal('carte-jeton', r.jeton); ecrireLocal('carte-nom', r.moi.nom);
+      $('m-connexion').hidden = true; $('c-mdp').value = '';
+      await charger();
+      if (r.moi.aChanger) ouvrirMdp(true);
+    } catch (e) { $('c-erreur').textContent = erreurTexte(e); }
+    finally { $('c-ok').disabled = false; }
+  }
+  $('c-ok').onclick = connexion;
+  $('c-mdp').addEventListener('keydown', ev => { if (ev.key === 'Enter') connexion(); });
+  $('c-nom').addEventListener('change', () => { if ($('c-nom').value) $('c-mdp').focus(); });
+  function deconnecter(expire) {
+    if (S.jeton && !expire) api('deconnexion', S.jeton).catch(() => {});
+    S.jeton = null; S.moi = null; S.mode = null; S.outil = null; S.onglet = 'carte';
+    S.lieux = []; S.groupes = []; S.traces = []; S.choisi = null;
+    ecrireLocal('carte-jeton', null);
+    dessinerTraces(); dessiner();
+    montrerConnexion(expire ? 'Ta session a expiré, reconnecte-toi.' : '');
+  }
+  async function charger() {
+    const d = await api('getDonnees', S.jeton);
+    S.lieux = d.lieux || []; S.noms = d.noms || {}; S.tailles = d.tailles || {}; S.persos = d.persos || []; S.traces = d.traces || []; S.groupes = d.groupes || []; S.moi = d.moi || S.moi;
+    document.body.classList.remove('deconnecte');
+    if (!S.dejaVu) { vueArrivee(); S.dejaVu = true; } else if (S.vue.s < echelleMin()) toutVoir();
+    dessinerTraces(); dessiner();
+    if (S.onglet === 'comptes') chargerComptes();
+  }
+  // Mot de passe (le sien)
+  let mdpForce = false;
+  function ouvrirMdp(force) {
+    mdpForce = force;
+    $('p-titre').textContent = force ? 'Choisis ton mot de passe' : 'Changer mon mot de passe';
+    $('p-aide').textContent = force ? 'Première connexion : choisis ton propre mot de passe. Personne d\'autre ne le connaîtra.' : '';
+    $('p-aide').hidden = !force;
+    $('p-ancien-bloc').hidden = force; $('p-annuler').hidden = force;
+    ['p-ancien', 'p-nouveau', 'p-confirme'].forEach(i => { $(i).value = ''; }); $('p-erreur').textContent = '';
+    $('m-mdp').hidden = false; (force ? $('p-nouveau') : $('p-ancien')).focus();
+  }
+  $('p-annuler').onclick = () => { if (!mdpForce) $('m-mdp').hidden = true; };
+  $('p-ok').onclick = async () => {
+    $('p-erreur').textContent = '';
+    if ($('p-nouveau').value.length < 6) { $('p-erreur').textContent = 'Au moins 6 caractères.'; return; }
+    if ($('p-nouveau').value !== $('p-confirme').value) { $('p-erreur').textContent = 'Les deux mots de passe ne sont pas identiques.'; return; }
+    $('p-ok').disabled = true;
+    try { S.moi = await api('changerMonMotDePasse', S.jeton, $('p-ancien').value, $('p-nouveau').value); $('m-mdp').hidden = true; dessiner(); toast('Mot de passe enregistré.'); }
+    catch (e) { $('p-erreur').textContent = erreurTexte(e); if (String(e && e.message || e).indexOf('SESSION:') >= 0) { $('m-mdp').hidden = true; deconnecter(true); } }
+    finally { $('p-ok').disabled = false; }
+  };
+  $('p-confirme').addEventListener('keydown', ev => { if (ev.key === 'Enter') $('p-ok').click(); });
+
+  // ---------- Onglet Comptes (intendants) ----------
+  $('t-carte').onclick = () => { S.onglet = 'carte'; dessiner(); };
+  $('t-comptes').onclick = () => { S.onglet = 'comptes'; S.outil = null; S.mode = null; dessiner(); chargerComptes(); };
+  async function chargerComptes() {
+    try { const r = await api('listerComptes', S.jeton); S.comptes = r.comptes; S.tousGroupes = r.groupes; dessinerComptes(); }
+    catch (e) { $('cp-liste').innerHTML = '<div class="vide">' + esc(erreurTexte(e)) + '</div>'; gererErreur(e); }
+  }
+  function blocCompte(c) {
+    const id = c.id || 'nouveau', vis = c.role === 'visiteur', moi = S.moi && c.id === S.moi.id;
+    const choix = arbreGroupes(S.tousGroupes).map(({ g, niveau }) => ({ id: g.id, nom: (niveau > 1 ? '↳ '.padStart(niveau * 2, '\u00a0') : '') + g.nom })).concat([{ id: '_sans', nom: 'Sans groupe' }]);
+    const etat = !c.id ? 'Nouveau compte : enregistre-le, puis donne-lui un mot de passe.' :
+      (!c.aMdp ? '<span class="alerte">⚠ Pas encore de mot de passe : première connexion avec le mot de passe d\'édition du projet, ou donne-lui un mot de passe provisoire.</span>' :
+       (c.aChanger ? '<span class="alerte">Mot de passe provisoire : à changer à la prochaine connexion.</span>' : 'Mot de passe personnel défini.'));
+    return '<div class="carte-compte' + (c.actif ? '' : ' inactif') + '" data-compte="' + esc(id) + '">' +
+      '<div class="rangee">' +
+        '<div class="champ nom"><label>Nom' + (moi ? ' (toi)' : '') + '</label><input data-k="nom" maxlength="40" value="' + esc(c.nom || '') + '"></div>' +
+        '<div class="champ role"><label>Rôle</label><select data-k="role">' + ['intendant', 'cartographe', 'visiteur'].map(r => '<option value="' + r + '"' + (c.role === r ? ' selected' : '') + '>' + ROLES_NOMS[r] + '</option>').join('') + '</select></div>' +
+        '<label class="champ" style="display:flex;align-items:center;gap:6px;padding-bottom:8px"><input type="checkbox" data-k="actif"' + (c.actif ? ' checked' : '') + '> Actif</label>' +
+      '</div>' +
+      '<div class="acces"' + (vis ? '' : ' hidden') + '><p>Groupes de points de repère que ce visiteur peut voir (les autres lui sont cachés ; un groupe ouvre aussi ses sous-groupes) :</p><div class="coches">' +
+        (choix.map(g => { const on = (c.groupes || []).indexOf(g.id) >= 0; return '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" data-gr="' + esc(g.id) + '"' + (on ? ' checked' : '') + '> ' + esc(g.nom) + '</label>'; }).join('')) +
+      '</div></div>' +
+      '<div class="etat">' + etat + '</div>' +
+      '<div class="actions"><button class="btn or" data-act="enregistrer">Enregistrer</button>' +
+        (c.id ? '<button class="btn" data-act="mdp">' + (c.aMdp ? 'Nouveau mot de passe' : 'Donner un mot de passe') + '</button>' + (moi ? '' : '<button class="btn danger" data-act="supprimer">Supprimer</button>') : '<button class="btn" data-act="annuler">Annuler</button>') +
+      '</div></div>';
+  }
+  let nouveauCompte = null;
+  function dessinerComptes() {
+    $('cp-liste').innerHTML = (nouveauCompte ? blocCompte(nouveauCompte) : '') + (S.comptes.length ? S.comptes.map(blocCompte).join('') : '');
+  }
+  $('cp-nouveau').onclick = () => { nouveauCompte = { id: '', nom: '', role: 'visiteur', groupes: [], actif: true }; dessinerComptes(); const i = $('cp-liste').querySelector('[data-compte="nouveau"] [data-k="nom"]'); if (i) i.focus(); };
+  function lireBloc(el) {
+    return { id: el.dataset.compte === 'nouveau' ? '' : el.dataset.compte, nom: el.querySelector('[data-k="nom"]').value, role: el.querySelector('[data-k="role"]').value,
+      actif: el.querySelector('[data-k="actif"]').checked, groupes: [...el.querySelectorAll('[data-gr]:checked')].map(x => x.dataset.gr) };
+  }
+  $('cp-liste').addEventListener('change', ev => {
+    const el = ev.target.closest('[data-compte]'); if (!el) return; el.classList.add('modifie');
+    if (ev.target.dataset.k === 'role') el.querySelector('.acces').hidden = ev.target.value !== 'visiteur';
+    if (ev.target.dataset.gr !== undefined) ev.target.closest('label').classList.toggle('on', ev.target.checked);
+  });
+  $('cp-liste').addEventListener('input', ev => { const el = ev.target.closest('[data-compte]'); if (el) el.classList.add('modifie'); });
+  $('cp-liste').addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-act]'); if (!b) return;
+    const el = b.closest('[data-compte]'), d = lireBloc(el), act = b.dataset.act;
+    if (act === 'annuler') { nouveauCompte = null; dessinerComptes(); return; }
+    b.disabled = true;
+    try {
+      if (act === 'enregistrer') {
+        const r = await api('enregistrerCompte', S.jeton, d); S.comptes = r.comptes; S.tousGroupes = r.groupes;
+        if (!d.id) nouveauCompte = null;
+        dessinerComptes(); toast('Compte « ' + d.nom + ' » enregistré.');
+        if (S.moi && d.id === S.moi.id) await charger();
+      } else if (act === 'supprimer') {
+        if (!confirm('Supprimer le compte « ' + d.nom + ' » ?')) { b.disabled = false; return; }
+        const r = await api('supprimerCompte', S.jeton, d.id); S.comptes = r.comptes; dessinerComptes(); toast('Compte supprimé.');
+      } else if (act === 'mdp') { ouvrirMdpAdmin(d.id, d.nom); }
+    } catch (e) { gererErreur(e); }
+    finally { b.disabled = false; }
+  });
+  // Mot de passe provisoire donné par l'intendant (réutilise la même fenêtre)
+  let mdpAdmin = null;
+  function ouvrirMdpAdmin(id, nom) {
+    mdpAdmin = id; mdpForce = false;
+    $('p-titre').textContent = 'Mot de passe provisoire pour « ' + nom + ' »';
+    $('p-aide').textContent = 'Transmets-le à la personne : elle choisira son propre mot de passe à sa prochaine connexion.'; $('p-aide').hidden = false;
+    $('p-ancien-bloc').hidden = true; $('p-annuler').hidden = false;
+    ['p-ancien', 'p-nouveau', 'p-confirme'].forEach(i => { $(i).value = ''; }); $('p-erreur').textContent = '';
+    $('m-mdp').hidden = false; $('p-nouveau').focus();
+  }
+  const okMdpPerso = $('p-ok').onclick;
+  $('p-ok').onclick = async () => {
+    if (!mdpAdmin) return okMdpPerso();
+    $('p-erreur').textContent = '';
+    if ($('p-nouveau').value.length < 6) { $('p-erreur').textContent = 'Au moins 6 caractères.'; return; }
+    if ($('p-nouveau').value !== $('p-confirme').value) { $('p-erreur').textContent = 'Les deux mots de passe ne sont pas identiques.'; return; }
+    $('p-ok').disabled = true;
+    try { const r = await api('definirMotDePasse', S.jeton, mdpAdmin, $('p-nouveau').value); S.comptes = r.comptes; mdpAdmin = null; $('m-mdp').hidden = true; dessinerComptes(); toast('Mot de passe provisoire enregistré.'); }
+    catch (e) { $('p-erreur').textContent = erreurTexte(e); }
+    finally { $('p-ok').disabled = false; }
+  };
+  const annulerPerso = $('p-annuler').onclick;
+  $('p-annuler').onclick = () => { if (mdpAdmin) { mdpAdmin = null; $('m-mdp').hidden = true; } else annulerPerso(); };
+
+  function ouvrirFormulaire(l) {
+    S.edite = l ? l.id : null;
+    $('l-titre').textContent = l ? 'Modifier « ' + l.nom + ' »' : 'Nouvel élément';
+    S.icone = l ? num(l.type) : (Number(lireLocal('carte-derniere-icone')) || 0);
+    $('l-cherche').value = '';
+    dessinerChoixIcones();
+    const grDefaut = l ? grsDe(l) : String(lireLocal('carte-dernier-groupe') || '').split(',').filter(id => S.groupes.some(g => g.id === id));
+    $('l-groupes').classList.add('arbre');
+    $('l-groupes').innerHTML = S.groupes.length ? arbreGroupes().map(({ g, niveau }) => { const on = grDefaut.indexOf(g.id) >= 0;
+      return '<label class="niv' + niveau + (on ? ' on' : '') + '"><input type="checkbox" data-lgr="' + esc(g.id) + '"' + (on ? ' checked' : '') + '> ' + esc(g.nom) + '</label>'; }).join('')
+      : '<span class="aide" style="margin:0">Aucun groupe pour l\'instant (bouton « + Groupe »).</span>';
+    $('l-nom').value = l ? l.nom : ''; $('l-desc').value = l ? l.description : ''; $('l-erreur').textContent = '';
+    majTailleLieu(l ? l.taille : '');
+    $('m-lieu').hidden = false; $('l-nom').focus();
+    const sel = $('l-types').querySelector('.choisi'); if (sel) sel.scrollIntoView({ block: 'nearest' });
+  }
+  // Grille de choix : icônes nommées d'abord (par nom), puis les autres par numéro
+  function dessinerChoixIcones() {
+    const q = $('l-cherche').value.trim().toLowerCase();
+    const liste = [];
+    tousIcones().forEach(n => liste.push(n));
+    liste.sort((a, b) => {
+      const na = S.noms[a], nb = S.noms[b];
+      if (na && nb) return na.localeCompare(nb, 'fr');
+      if (na || nb) return na ? -1 : 1;
+      return a - b;
+    });
+    const filtre = liste.filter(n => !q || nomIcone(n).toLowerCase().indexOf(q) >= 0 || String(n) === q);
+    $('l-types').innerHTML = filtre.length ? filtre.map(n =>
+      '<button type="button" data-icone="' + n + '" class="' + (n === S.icone ? 'choisi' : '') + (S.noms[n] ? ' nomme' : '') + '" title="' + esc(nomIcone(n)) + '" aria-label="' + esc(nomIcone(n)) + '">' + ico(n) + '</button>'
+    ).join('') : '<div class="vide">Aucune icône ne porte ce nom.</div>';
+    $('l-icone-nom').textContent = S.icone ? nomIcone(S.icone) : 'aucune (choisis-en une ci-dessous)';
+    majTailleLieu($('l-taille').value);
+  }
+  /** Menu « Taille sur la carte » : celle de l'icône par défaut, ou une taille propre à l'élément. */
+  function majTailleLieu(val) {
+    const t = S.icone ? tailleIcone(S.icone) : 1;
+    $('l-taille').innerHTML = optionsTailles(val, 'Comme l\'icône (×' + String(t).replace('.', ',') + ')');
+    $('l-taille').value = val ? String(Number(val)) : '';
+  }
+  $('l-cherche').oninput = dessinerChoixIcones;
+  $('l-groupes').addEventListener('change', ev => { const c = ev.target.closest('[data-lgr]'); if (c) c.parentElement.classList.toggle('on', c.checked); });
+  const groupesChoisis = () => [...$('l-groupes').querySelectorAll('[data-lgr]:checked')].map(x => x.dataset.lgr);
+  $('l-types').onclick = ev => { const b = ev.target.closest('[data-icone]'); if (!b) return; S.icone = Number(b.dataset.icone); dessinerChoixIcones(); };
+  $('l-annuler').onclick = () => { $('m-lieu').hidden = true; S.edite = null; S.pos = null; };
+  $('l-ok').onclick = async () => {
+    const l = S.edite ? S.lieux.find(x => x.id === S.edite) : null;
+    const pos = l ? { x: l.x, y: l.y } : S.pos;
+    const type = S.icone;
+    if (!type) { $('l-erreur').textContent = 'Choisis une icône.'; return; }
+    if (!$('l-nom').value.trim()) { $('l-erreur').textContent = 'Donne un nom à cet endroit.'; return; }
+    $('l-ok').disabled = true;
+    try {
+      const d = await api('enregistrerLieu', S.jeton, { id: S.edite || '', type, nom: $('l-nom').value, description: $('l-desc').value, x: pos.x, y: pos.y, groupes: groupesChoisis(), taille: $('l-taille').value });
+      const avant = new Set(S.lieux.map(x => x.id));
+      S.lieux = d;
+      const nouveau = d.find(x => !avant.has(x.id));
+      S.choisi = S.edite || (nouveau && nouveau.id);
+      if (S.caches[type]) { delete S.caches[type]; memoFiltres(); }
+      const grs = groupesChoisis();
+      ecrireLocal('carte-derniere-icone', String(type)); ecrireLocal('carte-dernier-groupe', grs.join(','));
+      if (grs.length) { grs.forEach(g => { delete S.grCaches[g]; delete S.grFermes[g]; }); memoGroupes(); }
+      $('m-lieu').hidden = true; S.edite = null; S.pos = null; dessiner();
+      toast(l ? 'Élément modifié.' : 'Élément ajouté sur la carte.');
+    } catch (e) { if (String(e && e.message || e).indexOf('SESSION:') >= 0) { $('m-lieu').hidden = true; } gererErreur(e); }
+    finally { $('l-ok').disabled = false; }
+  };
+  async function supprimer(l) {
+    if (!confirm('Supprimer « ' + l.nom + ' » de la carte ?')) return;
+    try { S.lieux = await api('supprimerLieu', S.jeton, l.id); S.choisi = null; dessiner(); toast('Élément supprimé.'); } catch (e) { gererErreur(e); }
+  }
+  // ---------- Bibliothèque des icônes : noms, tailles, icônes ajoutées ----------
+  function ouvrirIcones() {
+    $('i-cherche').value = ''; nouvelleIcone = null; $('ia-nom').value = ''; $('ia-fichier').value = ''; majApercuAjout();
+    dessinerGestion();
+    $('m-icones').hidden = false; $('i-cherche').focus();
+  }
+  function dessinerGestion() {
+    const q = $('i-cherche').value.trim().toLowerCase();
+    const nb = {}; S.lieux.forEach(l => { const n = num(l.type); nb[n] = (nb[n] || 0) + 1; });
+    const lignes = [];
+    // les icônes ajoutées d'abord (les plus récentes en tête), puis la planche
+    (S.persos || []).map(p => p.id).reverse().concat(tousIcones().filter(n => n <= NB_ICONES)).forEach(n => {
+      if (q && String(n) !== q && (S.noms[n] || '').toLowerCase().indexOf(q) < 0) return;
+      const perso = n > NB_ICONES;
+      lignes.push('<div class="ligne-ic"><span class="num' + (perso ? ' perso' : '') + '" title="' + (perso ? 'Icône ajoutée' : 'Icône de la planche') + '">' + (perso ? '★' : n) + '</span>' + pastille(n, 30) +
+        '<input data-renommer="' + n + '" maxlength="40" value="' + esc(S.noms[n] || '') + '" placeholder="Sans nom" aria-label="Nom de l\'icône ' + n + '">' +
+        '<select data-taille-ic="' + n + '" title="Taille sur la carte" aria-label="Taille de l\'icône ' + n + ' sur la carte">' + optionsTailles(tailleIcone(n)) + '</select>' +
+        (nb[n] ? '<span class="nb" title="Éléments sur la carte">×' + nb[n] + '</span>' : '') +
+        (perso && !nb[n] ? '<button class="suppr-ic" data-suppr-ic="' + n + '" title="Retirer cette icône de la bibliothèque" aria-label="Retirer cette icône">✕</button>' : '') + '</div>');
+    });
+    $('i-liste').innerHTML = lignes.join('') || '<div class="vide">Aucune icône trouvée.</div>';
+  }
+  $('i-cherche').oninput = dessinerGestion;
+  $('i-fermer').onclick = () => { $('m-icones').hidden = true; };
+  $('i-liste').addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.dataset.renommer) ev.target.blur(); });
+  $('i-liste').addEventListener('change', async ev => {
+    const champ = ev.target;
+    if (champ.dataset.tailleIc) {   // taille de l'icône sur la carte
+      const n = champ.dataset.tailleIc; champ.disabled = true;
+      try {
+        const r = await api('changerTailleIcone', S.jeton, Number(n), Number(champ.value));
+        S.noms = r.noms || {}; S.tailles = r.tailles || {}; dessiner();
+        toast('Taille de « ' + nomIcone(n) + ' » : ' + champ.selectedOptions[0].textContent.toLowerCase() + '.');
+      } catch (e) { champ.value = String(tailleIcone(n)); if (String(e && e.message || e).indexOf('SESSION:') >= 0) $('m-icones').hidden = true; gererErreur(e); }
+      finally { champ.disabled = false; }
+      return;
+    }
+    const n = champ.dataset.renommer; if (!n) return;
+    const nom = champ.value.trim();
+    if (nom === (S.noms[n] || '')) return;
+    champ.disabled = true;
+    try {
+      const r = await api('renommerIcone', S.jeton, Number(n), nom) || {};
+      S.noms = r.noms || {}; S.tailles = r.tailles || {};
+      champ.classList.add('ok'); dessiner();
+      toast(nom ? 'Icône ' + n + ' : « ' + nom + ' » enregistré.' : 'Nom de l\'icône ' + n + ' retiré.');
+    } catch (e) { champ.value = S.noms[n] || ''; if (String(e && e.message || e).indexOf('SESSION:') >= 0) $('m-icones').hidden = true; gererErreur(e); }
+    finally { champ.disabled = false; }
+  });
+
+  // Retirer une icône ajoutée (seulement si aucun élément ne l'utilise)
+  $('i-liste').addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-suppr-ic]'); if (!b) return;
+    const n = Number(b.dataset.supprIc);
+    if (!confirm('Retirer l\'icône « ' + nomIcone(n) + ' » de la bibliothèque ?')) return;
+    try { const r = await api('supprimerIcone', S.jeton, n); S.persos = r.persos || []; S.noms = r.noms || {}; S.tailles = r.tailles || {}; dessinerGestion(); dessiner(); toast('Icône retirée.'); }
+    catch (e) { gererErreur(e); }
+  });
+  // Ajouter une icône : l'image est réduite à 96 × 96 (PNG transparent) avant l'envoi
+  let nouvelleIcone = null;
+  function majApercuAjout() {
+    $('ia-apercu').style.background = nouvelleIcone ? 'var(--parchemin) url(' + nouvelleIcone + ') center / 80% no-repeat' : '';
+    $('ia-ajouter').disabled = !nouvelleIcone;
+  }
+  function reduireIcone(fichier) {
+    return new Promise((ok, ko) => {
+      const lec = new FileReader();
+      lec.onerror = () => ko(new Error('Image illisible.'));
+      lec.onload = () => {
+        const im = new Image();
+        im.onerror = () => ko(new Error('Image non reconnue.'));
+        im.onload = () => {
+          for (const t of [96, 72, 56, 40]) {
+            const c = document.createElement('canvas'); c.width = t; c.height = t;
+            const k = Math.min(t / (im.naturalWidth || t), t / (im.naturalHeight || t)), w = (im.naturalWidth || t) * k, h = (im.naturalHeight || t) * k;
+            c.getContext('2d').drawImage(im, (t - w) / 2, (t - h) / 2, w, h);
+            const d = c.toDataURL('image/png');
+            if (d.length <= 47000) return ok(d);
+          }
+          ko(new Error('Image trop détaillée : essaie une image plus simple.'));
+        };
+        im.src = lec.result;
+      };
+      lec.readAsDataURL(fichier);
+    });
+  }
+  $('ia-fichier').onchange = async () => {
+    const f = $('ia-fichier').files[0]; if (!f) return;
+    try {
+      nouvelleIcone = await reduireIcone(f);
+      if (!$('ia-nom').value.trim()) $('ia-nom').value = f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').slice(0, 40);
+    } catch (e) { nouvelleIcone = null; toast(erreurTexte(e), true); }
+    majApercuAjout();
+  };
+  $('ia-ajouter').onclick = async () => {
+    if (!nouvelleIcone) return;
+    $('ia-ajouter').disabled = true;
+    try {
+      const r = await api('ajouterIcone', S.jeton, nouvelleIcone, $('ia-nom').value.trim());
+      S.persos = r.persos || []; S.noms = r.noms || {}; S.tailles = r.tailles || {};
+      nouvelleIcone = null; $('ia-nom').value = ''; $('ia-fichier').value = '';
+      dessinerGestion(); dessiner(); toast('Icône ajoutée à la bibliothèque.');
+    } catch (e) { if (String(e && e.message || e).indexOf('SESSION:') >= 0) $('m-icones').hidden = true; gererErreur(e); }
+    majApercuAjout();
+  };
+
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape') return;
+    if (!$('m-groupe').hidden) $('m-groupe').hidden = true;
+    else if (!$('m-icones').hidden) $('m-icones').hidden = true;
+    else if (!$('m-lieu').hidden) $('m-lieu').hidden = true;
+    else if (!$('m-mdp').hidden && !mdpForce) { mdpAdmin = null; $('m-mdp').hidden = true; }
+    else if (S.mode) { S.mode = null; S.deplace = null; dessiner(); }
+    else if (S.outil) { choisirOutil(null); }
+    else if (S.choisi) { S.choisi = null; dessiner(); }
+  });
+
+  // ---------- Démarrage ----------
+  function demarrer() {
+    const img = $('fond');
+    S.img = { w: img.naturalWidth || 1000, h: img.naturalHeight || 640 };
+    scene.style.width = S.img.w + 'px'; scene.style.height = S.img.h + 'px';
+    vueArrivee(); dessinerTraces(); dessiner();
+    if (!S.jeton) { montrerConnexion(); return; }
+    charger().then(() => { if (S.moi && S.moi.aChanger) ouvrirMdp(true); })
+      .catch(e => { S.jeton = null; ecrireLocal('carte-jeton', null); montrerConnexion(String(e && e.message || e).indexOf('SESSION:') >= 0 ? '' : erreurTexte(e)); });
+  }
+  if ($('fond').complete && $('fond').naturalWidth) demarrer(); else $('fond').addEventListener('load', demarrer);
+})();
+</script>
+</body>
+</html>

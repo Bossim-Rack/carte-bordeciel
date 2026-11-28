@@ -1,0 +1,22 @@
+{
+  "name": "carte-bordeciel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Carte de Bordeciel : appli web Google Apps Script + fond de carte UESP hébergé sur GitHub Pages",
+  "type": "module",
+  "scripts": {
+    "build": "node outils/build.mjs",
+    "apercu": "node outils/apercu.mjs",
+    "tuiles": "node outils/telecharger-tuiles.mjs",
+    "connexion": "clasp login",
+    "recuperer": "node outils/recuperer.mjs",
+    "envoyer": "node outils/build.mjs && clasp push -f",
+    "publier": "node outils/build.mjs && clasp push -f && node outils/publier.mjs"
+  },
+  "devDependencies": {
+    "@google/clasp": "2.4.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
