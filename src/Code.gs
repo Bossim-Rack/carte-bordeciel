@@ -36,6 +36,8 @@ const MAX_PERSOS = 300;
 const TAILLE_MAX_IMAGE = 48000;     // caractères (une cellule Sheets en accepte 50 000)
 const ENTETES_TRACES = ['id', 'points', 'epaisseur', 'modifie_par', 'modifie_le'];
 const DUREE_SESSION = 6 * 3600; // 6 h
+// Positions en % de la carte illustrée ; le fond UESP déborde autour, d'où une marge au-delà de 0–100
+const POS_MIN = -100, POS_MAX = 200;
 
 // ---------- Point d'entrée web ----------
 function doGet() {
@@ -394,7 +396,7 @@ function enregistrerLieu(jeton, l) {
   return verrou_(() => {
     const qui = editeur_(jeton);
     const x = Number(l.x), y = Number(l.y);
-    if (!(x >= 0 && x <= 100 && y >= 0 && y <= 100)) throw new Error('Position invalide.');
+    if (!(x >= POS_MIN && x <= POS_MAX && y >= POS_MIN && y <= POS_MAX)) throw new Error('Position invalide.');
     const icone = iconeValide_(l.type);
     if (!icone) throw new Error('Choisis une icône.');
     const nom = texte_(l.nom, 80);
@@ -496,7 +498,7 @@ function enregistrerTrace(jeton, t) {
     const pts = [];
     brut.slice(0, 3000).forEach(p => {
       const x = Number(p && p[0]), y = Number(p && p[1]);
-      if (x >= 0 && x <= 100 && y >= 0 && y <= 100) pts.push([Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]);
+      if (x >= POS_MIN && x <= POS_MAX && y >= POS_MIN && y <= POS_MAX) pts.push([Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]);
     });
     if (pts.length < 2) throw new Error('Trait trop court.');
     const json = JSON.stringify(pts);
